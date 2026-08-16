@@ -454,9 +454,8 @@ Design points, each carrying a lesson from earlier in this README:
 The test suite includes the claim this exists to prove: a connection grinding a
 CPU-bound action does not delay an echo on another connection (measured at
 0.00 s while 30M iterations ran), and 100 concurrent cable connections each get
-their own answers. The 20k-connection benchmark from the design note
-(`punicorn_cable_idea.md` §25) is pending a ruby build with the timer-wheel and
-Ractor-footprint fixes.
+their own answers. The 20k-connection benchmark is pending a ruby build with the
+timer-wheel and Ractor-footprint fixes.
 
 ## Known gaps
 
