@@ -3,7 +3,7 @@
 # Long-running sessions: how many streaming responses can a server hold, and can
 # it still serve ordinary requests while it holds them?
 #
-#   ruby bench/sse_bench.rb
+#   ruby benchmark/sse_bench.rb
 #
 # Every other workload in this campaign is request/response, where a connection
 # occupies a thread for milliseconds. A streaming body occupies one for the life
@@ -61,7 +61,7 @@ end
 
 FileUtils.mkdir_p File.join(ROOT, 'tmp')
 system('scp', '-q', '-o', 'BatchMode=yes', '-i', KEY,
-       File.join(ROOT, 'bench/sse_holder.rb'), "#{LOAD_HOST}:/tmp/sse_holder.rb") or abort 'scp failed'
+       File.join(ROOT, 'benchmark/sse_holder.rb'), "#{LOAD_HOST}:/tmp/sse_holder.rb") or abort 'scp failed'
 
 rows = []
 CONFIGS.each do |name, argv_for, env|

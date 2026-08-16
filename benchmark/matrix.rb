@@ -3,12 +3,12 @@
 # Sweep the server x ruby x scheduler grid across several scenarios and print
 # one comparison table per scenario.
 #
-#   ruby bench/matrix.rb --remote                     # single-process grid
-#   ruby bench/matrix.rb --remote --grid workers      # 8-process grid
-#   ruby bench/matrix.rb --scenarios idle             # one scenario
-#   ruby bench/matrix.rb --render tmp/matrix-*.jsonl  # re-print without re-running
+#   ruby benchmark/matrix.rb --remote                     # single-process grid
+#   ruby benchmark/matrix.rb --remote --grid workers      # 8-process grid
+#   ruby benchmark/matrix.rb --scenarios idle             # one scenario
+#   ruby benchmark/matrix.rb --render tmp/matrix-*.jsonl  # re-print without re-running
 #
-# Every row is a separate `bench/bench.rb --json` run, so a configuration that
+# Every row is a separate `benchmark/bench.rb --json` run, so a configuration that
 # fails costs one row and not the sweep. Raw rows are appended to
 # tmp/matrix-<timestamp>.jsonl as they complete.
 
@@ -223,7 +223,7 @@ opts[:scenarios].each do |name|
     lbl = label(cfg)
     warn "[#{n}/#{total}] #{name}: #{lbl}"
 
-    cmd = [RbConfig.ruby, File.join(ROOT, 'bench/bench.rb'), '--json',
+    cmd = [RbConfig.ruby, File.join(ROOT, 'benchmark/bench.rb'), '--json',
            '--server', cfg[:server], '--ruby', RUBIES.fetch(cfg[:ruby]),
            *common, *scen[:args], *(cfg[:flags] || [])]
     cmd += ['--mn', cfg[:mn]] if cfg[:mn]

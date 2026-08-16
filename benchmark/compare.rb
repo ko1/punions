@@ -11,7 +11,7 @@
 # Servers get cores 0-7; the load generator gets 8-15, so the client never
 # competes with the server for a core.
 #
-#   ruby bench/compare.rb [path ...]
+#   ruby benchmark/compare.rb [path ...]
 
 require 'json'
 

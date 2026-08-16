@@ -11,7 +11,7 @@ mkdir -p context/app
 rsync -a --exclude libruby-static.a /home/ko1/ruby/install/mnfixrel/ context/ruby/
 # The repo, minus what the image has no use for: git metadata, the per-ABI
 # build output (the image builds its own), and saved MiniDB snapshots.
-rsync -a --exclude '.git*' --exclude 'build/' --exclude 'examples/data/' \
+rsync -a --exclude '.git*' --exclude 'build/' --exclude 'examples/ws/data/' \
       --exclude 'deploy/context/' ../ context/app/
 cp Dockerfile context/
 

@@ -8,7 +8,7 @@
 # the whole tree instead and prints every process it finds, so the total can be
 # checked against the one compare.rb reports rather than trusted.
 #
-#   ruby bench/rss_audit.rb <server-name-substring> [path]
+#   ruby benchmark/rss_audit.rb <server-name-substring> [path]
 
 ROOT   = File.expand_path('..', __dir__)
 PUMANY = File.expand_path('../pumany', ROOT)

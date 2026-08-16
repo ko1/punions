@@ -2,7 +2,7 @@
 
 # All the Cable demos in one process, selectable from a menu:
 #
-#   bin/punicorn --cable examples/demos.ru
+#   bin/punicorn --cable examples/ws/demos.ru
 #
 #   /          menu
 #   /fractal   Julia explorer  (per-connection CPU parallelism)

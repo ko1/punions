@@ -2,7 +2,7 @@
 
 # Arena: a realtime multiplayer game on Punicorn Punions::Cable.
 #
-#   bin/punicorn --cable -p 9293 examples/arena.ru
+#   bin/punicorn --cable -p 9293 examples/ws/arena.ru
 #
 # The fractal demo shows per-connection CPU parallelism; this one shows the
 # other half of the architecture: **shared game state as a stateful Ractor**.

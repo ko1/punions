@@ -4,7 +4,7 @@
 # parameter c, and every pointer move re-renders the fractal server-side --
 # in that connection's own Ractor.
 #
-#   bin/punicorn --cable examples/fractal.ru
+#   bin/punicorn --cable examples/ws/fractal.ru
 #   open http://localhost:9292/
 #
 # This is the demo of the claim Punicorn Cable exists to make: the render is

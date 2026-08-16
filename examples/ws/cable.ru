@@ -2,7 +2,7 @@
 
 # Cable example app. Run with:
 #
-#   bin/punicorn --cable examples/cable.ru
+#   bin/punicorn --cable examples/ws/cable.ru
 #
 # Channels are defined here, in the main Ractor, before the server boots --
 # Server#start_cable freezes the channel table at boot, so a class defined

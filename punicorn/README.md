@@ -416,7 +416,7 @@ end
 ```
 
 ```sh
-bin/punicorn --cable examples/cable.ru     # demo chat at /, endpoint at /cable
+bin/punicorn --cable examples/ws/cable.ru     # demo chat at /, endpoint at /cable
 ruby test/websocket_test.rb                # RFC 6455 frame layer, no server
 ruby test/cable_test.rb                    # wire protocol end to end
 ```

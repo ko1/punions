@@ -2,8 +2,8 @@
 
 # What does an idle keep-alive connection cost in memory?
 #
-#   ruby bench/memory.rb --remote
-#   ruby bench/memory.rb --remote --counts 0,1000,5000,10000
+#   ruby benchmark/memory.rb --remote
+#   ruby benchmark/memory.rb --remote --counts 0,1000,5000,10000
 #
 # This is the question the whole PuMaNy experiment turns on. Puma registers a
 # parked client in its Reactor's selector; falcon parks a fibre; PuMaNy parks a
@@ -105,7 +105,7 @@ outfile = File.join(ROOT, 'tmp', "memory-#{Time.now.strftime('%Y%m%d-%H%M%S')}.j
 
 if opts[:remote]
   system('scp', '-q', '-o', 'BatchMode=yes', '-i', opts[:load_key],
-         File.join(ROOT, 'bench/idle_holder.rb'), "#{opts[:load_host]}:/tmp/idle_holder.rb") or
+         File.join(ROOT, 'benchmark/idle_holder.rb'), "#{opts[:load_host]}:/tmp/idle_holder.rb") or
     abort 'scp of idle_holder failed'
 end
 

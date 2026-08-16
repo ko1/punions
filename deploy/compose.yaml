@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 20s        # > shutdown_timeout: drain finishes, MiniDB flushes
     volumes:
-      - playground-data:/app/examples/data
+      - playground-data:/app/examples/ws/data
     ports:
       - "9292:9292"
 

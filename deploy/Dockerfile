@@ -45,8 +45,8 @@ COPY --from=build /app /app
 
 WORKDIR /app
 # MiniDB snapshots live here; mount a volume to keep them across releases.
-VOLUME /app/examples/data
+VOLUME /app/examples/ws/data
 
 EXPOSE 9292
 STOPSIGNAL SIGTERM
-CMD ["ruby", "punicorn/bin/punicorn", "--cable", "-c", "2000", "-p", "9292", "examples/demos.ru"]
+CMD ["ruby", "punicorn/bin/punicorn", "--cable", "-c", "2000", "-p", "9292", "examples/ws/demos.ru"]

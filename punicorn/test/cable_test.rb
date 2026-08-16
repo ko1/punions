@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Cable integration: a real server, a hand-rolled WebSocket client, the wire
-# protocol end to end. Starts its own server on examples/cable.ru with a 1s
+# protocol end to end. Starts its own server on examples/ws/cable.ru with a 1s
 # heartbeat so the ping test does not stall the suite.
 #
 #   ruby test/cable_test.rb
@@ -125,7 +125,7 @@ end
 
 def start_server(port)
   pid = Process.spawn(RUBY, 'punicorn/bin/punicorn', '-q', '--cable', '--cable-ping', '1',
-                      '-p', port.to_s, 'examples/cable.ru',
+                      '-p', port.to_s, 'examples/ws/cable.ru',
                       chdir: ROOT, pgroup: true, out: '/dev/null', err: '/dev/null')
   120.times do
     break if (TCPSocket.new('127.0.0.1', port).close rescue nil)

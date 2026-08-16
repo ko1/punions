@@ -3,7 +3,7 @@
 # Runs the cable layer and the examples on **stock Puma** -- no pumany, no
 # punicorn, just `puma` with its thread pool.
 #
-#   PUNIONS_CABLE=1 ruby -Ishim/lib -rpunions/puma_cable puma/bin/puma examples/demos.ru
+#   PUNIONS_CABLE=1 ruby -Ishim/lib -rpunions/puma_cable puma/bin/puma examples/ws/demos.ru
 #
 # It exists to complete the comparison. The same 13 games then run on three
 # backends, and each shows a different thing about what a WebSocket connection
@@ -27,7 +27,10 @@ require 'punions/ractor_shim'
 Punions::RactorShim.install!
 
 root = File.expand_path('../../..', __dir__)
+# puma/lib too: -r runs before rubygems would have found puma, and the point of
+# this file is to use the submodule checkout rather than an installed gem.
 [File.join(root, 'cable/lib'),
+ File.join(root, 'puma/lib'),
  File.join(root, "build/#{RUBY_ENGINE}-#{RbConfig::CONFIG['ruby_version']}")].each do |dir|
   $LOAD_PATH.unshift(dir) if File.directory?(dir) && !$LOAD_PATH.include?(dir)
 end

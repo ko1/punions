@@ -2,7 +2,7 @@
 
 # Where does each server stop keeping up as concurrency rises?
 #
-#   ruby bench/concurrency_ceiling.rb
+#   ruby benchmark/concurrency_ceiling.rb
 #
 # The service time is deliberately long (2 s) so that the CPU is not the binding
 # constraint at high concurrency: 20 000 connections against a 2 s endpoint is an
@@ -36,7 +36,7 @@ rows = []
 CONFIGS.each do |name, flags|
   LEVELS.each do |c|
     warn "#{name} c=#{c}"
-    cmd = ['ruby', File.join(ROOT, 'bench/bench.rb'), '--json', '--ruby', MASTER,
+    cmd = ['ruby', File.join(ROOT, 'benchmark/bench.rb'), '--json', '--ruby', MASTER,
            '--taskset', '0-7', '--load-host', '192.168.2.78', '--self-ip', '192.168.2.76',
            '--path', "/sleep?s=#{SLEEP_S}", '--conns', c.to_s,
            '--threads', '8', '--duration', '15', *flags]

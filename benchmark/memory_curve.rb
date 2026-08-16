@@ -2,9 +2,9 @@
 #
 # Memory against concurrency, for the low-memory question.
 #
-#   ruby bench/memory_curve.rb
+#   ruby benchmark/memory_curve.rb
 #
-# Per-connection cost (bench/memory.rb) answers "what does holding a connection
+# Per-connection cost (benchmark/memory.rb) answers "what does holding a connection
 # cost". This answers the different question a small box actually asks: at a
 # given amount of concurrent work, which server fits? Two numbers move in
 # opposite directions -- a server can have a low floor and a steep slope, or the
@@ -27,7 +27,7 @@ LEVELS = [1, 8, 64, 256, 512]
 rows = []
 CONFIGS.each do |name, flags|
   LEVELS.each do |c|
-    cmd = ['ruby', File.join(ROOT, 'bench/bench.rb'), '--json', '--ruby', MASTER,
+    cmd = ['ruby', File.join(ROOT, 'benchmark/bench.rb'), '--json', '--ruby', MASTER,
            '--taskset', '0-7', '--load-host', '192.168.2.78', '--self-ip', '192.168.2.76',
            '--path', '/sleep?s=0.1', '--conns', c.to_s, '--duration', '6', *flags]
     warn "#{name} c=#{c}"

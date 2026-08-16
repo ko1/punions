@@ -9,14 +9,14 @@
 #
 #   remote (preferred)  load comes from another host over the LAN, so the load
 #                       generator never competes with the server for CPU:
-#     ruby bench/bench.rb --server pumany --load-host 192.168.2.78 --self-ip 192.168.2.76
+#     ruby benchmark/bench.rb --server pumany --load-host 192.168.2.78 --self-ip 192.168.2.76
 #
 #   local (quick check) h2load on this machine; numbers are compressed because
 #                       client and server share cores:
-#     ruby bench/bench.rb --server pumany --conns 64
+#     ruby benchmark/bench.rb --server pumany --conns 64
 #
 # Remote mode needs passwordless ssh to the load host and wrk at /tmp/wrk there.
-# Local mode needs h2load (nghttp2). See bench/matrix.rb to sweep a grid.
+# Local mode needs h2load (nghttp2). See benchmark/matrix.rb to sweep a grid.
 
 require 'socket'
 require 'json'
@@ -185,7 +185,7 @@ begin
   if opts[:idle] > 0
     if REMOTE
       system('scp', '-q', '-o', 'BatchMode=yes', '-i', opts[:load_key],
-             File.join(ROOT, 'bench/idle_holder.rb'),
+             File.join(ROOT, 'benchmark/idle_holder.rb'),
              "#{opts[:load_host]}:/tmp/idle_holder.rb") or abort 'scp of idle_holder failed'
       system(*SSH, 'rm -f /tmp/idle_ready')
       # The default fd limit on the load host is well under the connection

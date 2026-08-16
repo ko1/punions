@@ -12,7 +12,7 @@
 # reports the plateau against what is actually in use at that moment
 # (malloc_info's free-list total subtracted from what the allocator holds).
 #
-#   ruby bench/plateau.rb [seconds each] [connections ...]
+#   ruby benchmark/plateau.rb [seconds each] [connections ...]
 
 require 'json'
 

@@ -3,7 +3,7 @@
 # Does the cost of a request grow with the number of live threads, and is the
 # GC where it goes?
 #
-#   ruby bench/gc_cost.rb
+#   ruby benchmark/gc_cost.rb
 #
 # The concurrency sweep showed PuMaNy's cost per request rising from 155 us at
 # 1024 connections to 381 us at 8192 -- which is why it saturates a core and
@@ -74,7 +74,7 @@ end
 
 FileUtils.mkdir_p File.join(ROOT, 'tmp')
 system('scp', '-q', '-o', 'BatchMode=yes', '-i', KEY,
-       File.join(ROOT, 'bench/idle_holder.rb'), "#{LOAD_HOST}:/tmp/idle_holder.rb") or
+       File.join(ROOT, 'benchmark/idle_holder.rb'), "#{LOAD_HOST}:/tmp/idle_holder.rb") or
   abort 'scp failed'
 
 rows = []

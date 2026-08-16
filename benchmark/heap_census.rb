@@ -14,7 +14,7 @@
 # lets the server close connections at max_keep_alive is what separates memory
 # held by live connections from memory left behind by dead Ractors.
 #
-#   ruby bench/heap_census.rb [connections] [requests each] [path]
+#   ruby benchmark/heap_census.rb [connections] [requests each] [path]
 
 require 'socket'
 require 'json'

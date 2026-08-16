@@ -8,7 +8,7 @@
 # Docker build staging (deploy/build.sh recreates it).
 /deploy/context/
 # MiniDB snapshots -- runtime data, not source.
-/examples/data/
+/examples/ws/data/
 /punicorn/test/tmp_minidb_test/
 *.tar.zst
 *.log

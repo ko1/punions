@@ -7,7 +7,7 @@
 
 $LOAD_PATH.unshift File.expand_path('../lib', __dir__)
 Warning[:experimental] = false
-require_relative '../../examples/mini_db'
+require_relative '../../examples/ws/mini_db'
 require 'fileutils'
 
 DIR = File.expand_path('tmp_minidb_test', __dir__)

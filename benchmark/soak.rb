@@ -13,7 +13,7 @@
 # load against Puma, so "Ruby under this load grows" and "Punicorn grows" do not
 # get confused.
 #
-#   ruby bench/soak.rb [seconds] [path] [server]
+#   ruby benchmark/soak.rb [seconds] [path] [server]
 #
 # server is punicorn (default) or puma.
 
