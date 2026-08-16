@@ -38,9 +38,9 @@ KEY = '/home/ko1/.ssh/cc_bench'
 SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-i', KEY, LOAD_HOST].freeze
 
 CONFIGS = [
-  ['pumany M:N', ->(port) { [MASTER, File.join(ROOT, 'bin/pumany'), '-q', '-e', 'production',
+  ['pumany M:N', ->(port) { [MASTER, File.join(ROOT, 'pumany/bin/pumany'), '-q', '-e', 'production',
                              '-b', "tcp://0.0.0.0:#{port}"] }, { 'RUBY_MN_THREADS' => '1' }],
-  ['pumany 1:1', ->(port) { [MASTER, File.join(ROOT, 'bin/pumany'), '-q', '-e', 'production',
+  ['pumany 1:1', ->(port) { [MASTER, File.join(ROOT, 'pumany/bin/pumany'), '-q', '-e', 'production',
                              '-b', "tcp://0.0.0.0:#{port}"] }, {}],
   ['puma 0:2048', ->(port) do
      abi = `#{MASTER} -rrbconfig -e 'print RUBY_ENGINE + "-" + RbConfig::CONFIG["ruby_version"]'`.strip

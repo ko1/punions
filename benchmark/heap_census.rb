@@ -28,7 +28,7 @@ PAGE_KB = GC::INTERNAL_CONSTANTS[:HEAP_PAGE_SIZE] / 1024
 ROOT = File.expand_path('..', __dir__)
 pid = Process.spawn({ 'MALLOC_ARENA_MAX' => '2', 'RUBY_MAX_CPU' => '8' },
                     'taskset', '-c', '0-7', RbConfig.ruby,
-                    'bin/punicorn', '-q', '-p', PORT.to_s, 'examples/config.ru',
+                    'punicorn/bin/punicorn', '-q', '-p', PORT.to_s, 'examples/config.ru',
                     chdir: ROOT, pgroup: true,
                     out: '/tmp/claude-1000/census.log', err: '/tmp/claude-1000/census.log')
 60.times { break if system("curl -sf -m 1 http://127.0.0.1:#{PORT}/ -o /dev/null"); sleep 0.5 }

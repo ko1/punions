@@ -68,7 +68,7 @@ def server_cmd(cfg, port, app)
       abi = `#{ruby} -rrbconfig -e 'print RUBY_ENGINE + "-" + RbConfig::CONFIG["ruby_version"]'`.strip
       c += ["-I#{ROOT}/build/#{abi}", "-I#{ROOT}/puma/lib", File.join(ROOT, 'puma/bin/puma')]
     else
-      c << File.join(ROOT, 'bin/pumany')
+      c << File.join(ROOT, 'pumany/bin/pumany')
     end
     c += ['-q', '-e', 'production', '-b', "tcp://#{BIND}:#{port}"]
     c += ['-t', cfg[:threads]] if cfg[:threads]

@@ -1,0 +1,4 @@
+64 connections, 60 requests each, 64KB pages
+  Ractor heaps: 5242 pages total (min 81, median 82, max 82) = 328 MB
+  process RSS:  27 MB at idle, 383 MB under load (+356 MB)
+  => Ruby heap pages account for 86% of the loaded RSS; 55 MB is everything else

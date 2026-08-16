@@ -1,0 +1,31 @@
+What a one-Ractor-per-connection server still wants to share, and whether it can.
+
+1. The shutdown flag (read once per request by every connection)
+   Ractor::TVar. Read cost 577 ns against 7846 ns for a zero-timeout IO.select
+   on a pipe -- 13.6x cheaper. Implemented; the pipe remains for waking a
+   connection parked in select, which a TVar write cannot do.
+
+2. A request counter / stats (written once per request by every connection)
+   Ractor::TVar, and it carries the rate. Shared counter throughput saturates
+   around 1.3M increments/s:
+
+     ractors   shared TVar        per-Ractor local     ratio
+           1   4500386 ops/s      21711123 ops/s        4.8x
+           2   3922377            41523202             10.6x
+           4   3049572            55667259             18.3x
+           8   1720572            76456461             44.4x
+          16   1346894            97721169             72.6x
+          32   1288876            89576088             69.5x
+
+   1.3M/s is ~18x what a 70k req/s server needs, so this is viable. Not
+   implemented; /stats still reports only what one Ractor can see.
+
+3. A concurrent-connection ceiling
+   Needs no sharing at all. Only the main Ractor accepts, and it already counts
+   live connections for shutdown (Ractor#monitor + a reaper thread), so the cap
+   is a main-side decision. Implemented as max_connections / -c. At capacity the
+   accept loop stops selecting on the listeners, leaving peers in the kernel
+   backlog -- the backpressure a full thread pool gives Puma.
+
+   Verified: 12 requests of 1s each through a cap of 4 complete in three clean
+   waves (1.0s x4, 2.0s x4, 3.0s x4), none dropped.

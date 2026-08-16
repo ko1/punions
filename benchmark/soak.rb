@@ -25,18 +25,17 @@ path    = ARGV[1] || '/'
 server  = ARGV[2] || 'punicorn'
 
 ROOT   = File.expand_path('..', __dir__)
-PUMANY = File.expand_path('../pumany', ROOT)
 PORT   = Integer(ENV.fetch('PORT', 9993))
 ABI    = "#{RUBY_ENGINE}-#{RbConfig::CONFIG['ruby_version']}"
 
 cmd =
   case server
-  when 'punicorn' then ['bin/punicorn', '-q', '-p', PORT.to_s, 'examples/config.ru']
-  when 'puma' then ["-I#{PUMANY}/build/#{ABI}", "-I#{PUMANY}/puma/lib", "#{PUMANY}/puma/bin/puma",
+  when 'punicorn' then ['punicorn/bin/punicorn', '-q', '-p', PORT.to_s, 'examples/config.ru']
+  when 'puma' then ["-I#{ROOT}/build/#{ABI}", "-I#{ROOT}/puma/lib", "#{ROOT}/puma/bin/puma",
                     '-q', '-w', '8', '-t', '1:1', '-p', PORT.to_s, 'examples/config.ru']
   else abort 'server must be punicorn or puma'
   end
-dir = server == 'punicorn' ? ROOT : PUMANY
+dir = server == 'punicorn' ? ROOT : ROOT
 
 pid = Process.spawn({ 'MALLOC_ARENA_MAX' => '2', 'RUBY_MAX_CPU' => '8' },
                     'taskset', '-c', '0-7', RbConfig.ruby, *cmd,

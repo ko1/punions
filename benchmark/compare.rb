@@ -16,7 +16,6 @@
 require 'json'
 
 ROOT     = File.expand_path('..', __dir__)
-PUMANY   = File.expand_path('../pumany', ROOT)
 RUBY     = RbConfig.ruby
 PORT     = 9981
 SERVER_CORES = '0-7'
@@ -28,23 +27,23 @@ WARMUP       = 3
 # Puma is run from the vendored checkout, with the extension built for this ABI,
 # so both servers use the identical Puma source.
 PUMA_ABI  = "#{RUBY_ENGINE}-#{RbConfig::CONFIG['ruby_version']}"
-PUMA_ARGS = ["-I#{PUMANY}/build/#{PUMA_ABI}", "-I#{PUMANY}/puma/lib", "#{PUMANY}/puma/bin/puma"]
+PUMA_ARGS = ["-I#{ROOT}/build/#{PUMA_ABI}", "-I#{ROOT}/puma/lib", "#{ROOT}/puma/bin/puma"]
 
 SERVERS = {
-  'punicorn' => { dir: ROOT, cmd: ['bin/punicorn', '-q', '-p', PORT.to_s, 'examples/config.ru'] },
-  'puma -w 8 -t 1:1' => { dir: PUMANY,
+  'punicorn' => { dir: ROOT, cmd: ['punicorn/bin/punicorn', '-q', '-p', PORT.to_s, 'examples/config.ru'] },
+  'puma -w 8 -t 1:1' => { dir: ROOT,
                           cmd: PUMA_ARGS + ['-q', '-w', '8', '-t', '1:1', '-p', PORT.to_s, 'examples/config.ru'] },
-  'puma -w 8 -t 8:8' => { dir: PUMANY,
+  'puma -w 8 -t 8:8' => { dir: ROOT,
                           cmd: PUMA_ARGS + ['-q', '-w', '8', '-t', '8:8', '-p', PORT.to_s, 'examples/config.ru'] },
   # One process, one heap, a Ruby thread per connection. Not a rival design --
   # it is here as the control for the parallel-GC question, because it is the
   # arrangement Ractors are actually supposed to beat.
-  'pumany 1 process' => { dir: PUMANY,
-                          cmd: ['bin/pumany', '-q', '-b', "tcp://127.0.0.1:#{PORT}",
+  'pumany 1 process' => { dir: ROOT,
+                          cmd: ['pumany/bin/pumany', '-q', '-b', "tcp://127.0.0.1:#{PORT}",
                                 'examples/config.ru'] },
   # Gem.bin_path, not `-S falcon`: on this box `-S` resolves through an rbenv
   # shim built for a different Ruby and fails to load.
-  'falcon c=8' => { dir: PUMANY,
+  'falcon c=8' => { dir: ROOT,
                     cmd: [Gem.bin_path('falcon', 'falcon'), 'serve',
                           '--bind', "http://127.0.0.1:#{PORT}",
                           '--count', '8', '--config', 'examples/config.ru'] }

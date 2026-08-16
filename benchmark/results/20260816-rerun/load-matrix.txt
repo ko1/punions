@@ -1,0 +1,30 @@
+server             endpoint            req/s        p50        p99     CPU%    peakRSS     NT
+punicorn           /                 91018.8   675.00us     1.58ms    676.1    342.4MB     17
+pumany w=8         /                 70376.5   825.00us     3.50ms    722.5    246.5MB     34
+puma w8 t8:8       /                 54084.5     0.93ms    10.95ms    562.1    277.9MB     35
+punicorn           /alloc?n=2000      5899.0    10.03ms    18.11ms    738.6    388.5MB     18
+pumany w=8         /alloc?n=2000      5825.1    10.90ms    17.40ms    737.1    226.3MB     34
+puma w8 t8:8       /alloc?n=2000      5621.8    11.20ms    19.39ms    758.5    241.5MB     42
+punicorn           /cpu?n=20000       4456.4    13.52ms    20.96ms    737.3    172.2MB     18
+pumany w=8         /cpu?n=20000       4382.9    14.50ms    18.05ms    772.0    230.3MB     34
+puma w8 t8:8       /cpu?n=20000       4337.8    14.58ms    25.22ms    762.4    247.6MB     37
+--- repeat 2
+punicorn           /                 86239.3   697.00us     1.72ms    669.5    341.1MB     14
+pumany w=8         /                 66936.3     0.88ms     3.55ms    718.6    245.3MB     34
+puma w8 t8:8       /                 52295.9     0.98ms    11.01ms    570.5    278.8MB     37
+punicorn           /alloc?n=2000      5670.8    10.42ms    18.45ms    737.9    391.9MB     18
+pumany w=8         /alloc?n=2000      5651.5    11.15ms    17.63ms    750.2    228.1MB     34
+puma w8 t8:8       /alloc?n=2000      5501.1    11.46ms    20.15ms    762.6    241.5MB     40
+punicorn           /cpu?n=20000       4315.0    14.01ms    22.08ms    734.6    168.5MB     18
+pumany w=8         /cpu?n=20000       4247.9    15.00ms    17.85ms    768.6    230.9MB     34
+puma w8 t8:8       /cpu?n=20000       4220.3    15.00ms    24.30ms    755.5    249.3MB     41
+--- repeat 3
+punicorn           /                 82638.4   735.00us     1.50ms    677.7    347.9MB     18
+pumany w=8         /                 64921.6     0.93ms     3.58ms    719.9    245.1MB     34
+puma w8 t8:8       /                 51590.0     1.02ms    10.99ms    587.3    287.5MB     36
+punicorn           /alloc?n=2000      5541.9    10.69ms    18.74ms    740.6    389.5MB     18
+pumany w=8         /alloc?n=2000      5422.6    11.80ms    17.94ms    741.3    227.4MB     34
+puma w8 t8:8       /alloc?n=2000      5368.6    11.72ms    21.51ms    757.9    241.7MB     39
+punicorn           /cpu?n=20000       4203.5    14.66ms    22.11ms    736.2    162.4MB     18
+pumany w=8         /cpu?n=20000       4111.8    15.45ms    18.39ms    760.4    229.3MB     34
+puma w8 t8:8       /cpu?n=20000       4130.2    15.35ms    25.36ms    751.1    247.8MB     41

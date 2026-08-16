@@ -37,7 +37,7 @@ opts = {
 }
 
 OptionParser.new do |o|
-  o.on('--server NAME', 'pumany (default), puma or falcon') { |v| opts[:server] = v }
+  o.on('--server NAME', 'pumany (default), punicorn, puma or falcon') { |v| opts[:server] = v }
   o.on('--ruby PATH',   'ruby the SERVER runs on') { |v| opts[:ruby] = v }
   o.on('--mn VALUE',    'RUBY_MN_THREADS for the server; 1 enables the M:N scheduler') { |v| opts[:mn] = v }
   o.on('--max-cpu N',   'RUBY_MAX_CPU for the server: ceiling on native threads under M:N') { |v| opts[:max_cpu] = v }
@@ -78,12 +78,20 @@ server_cmd =
       abi = `#{opts[:ruby]} -rrbconfig -e 'print RUBY_ENGINE + "-" + RbConfig::CONFIG["ruby_version"]'`.strip
       c += ["-I#{ROOT}/build/#{abi}", "-I#{ROOT}/puma/lib", File.join(ROOT, 'puma/bin/puma')]
     else
-      c << File.join(ROOT, 'bin/pumany')
+      c << File.join(ROOT, 'pumany/bin/pumany')
     end
     c += ['-q', '-e', opts[:env_name], '-b', "tcp://#{BIND_HOST}:#{opts[:port]}"]
     c += ['-t', opts[:puma_threads]] if opts[:puma_threads]
     c += ['-w', opts[:workers].to_s] if opts[:workers] > 1
     c + [opts[:app]]
+  when 'punicorn'
+    # No -t/-w: one Ractor per connection is the whole design, and it is
+    # single-process. --workers is therefore not accepted here rather than
+    # silently ignored.
+    abort '--workers is meaningless for punicorn (single process by design)' if opts[:workers] > 1
+
+    [opts[:ruby], File.join(ROOT, 'punicorn/bin/punicorn'),
+     '-q', '-b', BIND_HOST, '-p', opts[:port].to_s, opts[:app]]
   when 'falcon'
     [File.join(bindir, 'falcon'), 'serve',
      '--bind', "http://#{BIND_HOST}:#{opts[:port]}",

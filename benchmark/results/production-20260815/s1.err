@@ -1,0 +1,1 @@
+/home/ko1/ruby/src/trials/punicorn-2026-08/results/production-20260815/harness.sh: line 46: 624616 Aborted                 (core dumped) env RUBYLIB="$RL" "${ENVV[@]}" setsid taskset -c 0-7 "${CMD[@]}" > /tmp/claude-1000/harness-$PORT.log 2>&1

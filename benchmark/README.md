@@ -4,10 +4,12 @@ Twenty-three harnesses. They exist because the servers in this repo make claims
 that are only interesting if measured, and most of them turned out to be wrong
 the first time.
 
-Raw output, methods and the retracted claims go to the campaign directory
-`~/ruby/src/trials/punicorn-2026-08/results/` — never to `/tmp` and never left
-in a scrollback. Nothing here writes its own conclusions; a harness prints
-numbers, a human decides what they mean and records that separately.
+Raw output goes to [`results/`](results/) — in git, versioned alongside the
+harness that produced it, never to `/tmp` and never left in a scrollback. The
+campaign's prose, the investigation and what was withdrawn when, lives in
+`~/ruby/src/trials/punicorn-2026-08/`. These files are the evidence; that
+directory is the argument. Nothing here writes its own conclusions: a harness
+prints numbers, a human decides what they mean and records that separately.
 
 ## What is being evaluated
 
@@ -137,14 +139,17 @@ in this campaign (they are kept in `results/contaminated/`, not deleted).
 Never `pkill -f` a server by name: the pattern matches the shell that runs it,
 which is you.
 
-Two known limits in what is recorded here, carried forward so they are not
-mistaken for measured facts:
+Three known limits in what is recorded here, carried forward so they are not
+mistaken for measured facts (`results/README.md` repeats them next to the
+files):
 
-- the CPU-bound table in `punicorn/README.md` predates the rackup-loader fix
-  and is marked provisional — `/cpu` evaluates almost no string literals so it
-  is unlikely to move, but it has not been re-run;
+- memory columns from before and after the socket read-buffer fix are not
+  comparable: `MALLOC_ARENA_MAX=2` was set for the earlier ones, and the
+  production run later found that setting harmful;
 - the plateau and jemalloc results were taken while another job shared the
-  cores and are quarantined, not corrected.
+  cores and are quarantined in `results/contaminated/`, not corrected;
+- that quarantine README used to claim clean re-runs existed. They do not. The
+  re-measurement is still outstanding.
 
 ## Reading a result
 

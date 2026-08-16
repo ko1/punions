@@ -1,0 +1,19 @@
+[02:18:20] 64KB 保持なし: 90028.38rps p99=1.79ms pss=267MB
+[02:18:32] 16KB 保持なし: 89925.97rps p99=1.68ms pss=254MB
+[02:18:48] 64KB N=5000 held=5000 probe=49776.36rps p99=1.48ms pss=2520MB
+[02:19:02] 16KB N=5000 held=5000 probe=44199.56rps p99=27.00ms pss=814MB
+[02:20:14] 64KB N=20000 held=20000 probe=26958.84rps p99=1.66ms pss=10021MB
+[02:20:44] 16KB N=20000 held=12811 probe=rps p99= pss=2056MB
+[02:20:46] DONE
+[02:21:35] 64KB N=5000 held=5000 probe=46080.43rps p99=1.69ms pss=2520MB
+[02:22:03] 16KB N=5000 held=5000 probe=48992.51rps p99=32.82ms pss=814MB
+[02:22:21] 64KB N=5000 held=5000 probe=48368.61rps p99=2.04ms pss=2520MB
+[02:22:51] 16KB N=5000 held=5000 probe=47918.72rps p99=34.04ms pss=814MB
+[02:23:11] 64KB N=5000 held=5000 probe=47407.39rps p99=1.42ms pss=2520MB
+[02:23:37] 16KB N=5000 held=5000 probe=45643.36rps p99=32.10ms pss=814MB
+[02:23:39] DONE
+[02:27:56] 64KB N=500 held=500 probe=12681.59rps p99=5.38ms pss=270MB
+[02:28:14] 16KB N=500 held=500 probe=39323.54rps p99=2.19ms pss=103MB
+[02:28:31] 64KB N=2000 held=2000 probe=47962.80rps p99=246.00us pss=1020MB
+[02:28:48] 16KB N=2000 held=2000 probe=41377.93rps p99=637.00us pss=337MB
+[02:28:50] DONE

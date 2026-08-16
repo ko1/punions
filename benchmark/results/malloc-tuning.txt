@@ -1,0 +1,10 @@
+Does pinning glibc's adaptive thresholds recover the memory? No.
+
+Punicorn, 64 connections on /, h2load 25s, MALLOC_ARENA_MAX=2 RUBY_MAX_CPU=8.
+
+  default (adaptive)                   RSS 2297 MB   69203 req/s
+  MALLOC_MMAP_THRESHOLD_=131072        RSS 2191 MB   67226 req/s
+  MALLOC_TRIM_THRESHOLD_=131072        RSS 2329 MB   65378 req/s
+  both fixed                           RSS 1871 MB   66834 req/s
+
+malloc_trim(0) on demand, by contrast, takes RSS from 2120 MB to 155 MB.

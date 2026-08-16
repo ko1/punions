@@ -1,0 +1,92 @@
+Does WebSocket framing need a C extension? Yes -- and it is the only part that
+does, which the Ruby ecosystem independently agrees on.
+
+RFC 6455 requires every client->server frame to be masked, so every inbound
+byte gets XORed with a rotating 4-byte key. Ruby has no bulk byte-XOR.
+
+Where the time goes, one typical Action Cable message (143 bytes: a command,
+an identifier, a nested data JSON -- what the arena client sends 30x/second):
+
+  full server-side per-message path      9.10 us   (110k msg/s per core)
+    unmask                               5.59 us   61%
+    frame parse (headers, buffering)     1.4  us   15%
+    JSON.parse x2 (outer + nested data)  1.4  us   15%
+    reply frame encode                   0.48 us    5%
+
+Unmasking costs four times both JSON parses together.
+
+Four pure-Ruby strategies, measured (MB/s at 16 KB):
+
+  word32 (unpack N* -> XOR -> pack)   42   <- what Punicorn shipped
+  bignum (hex -> Integer XOR -> hex)  29
+  setbyte loop                        15
+  naive bytes.map                      9
+
+42 MB/s is the ceiling: every strategy boxes an Integer per word or per byte.
+
+The extension (pumany/ext/ws_mask, ~50 lines of code, 8 bytes per iteration via a
+64-bit key word, memcpy for alignment):
+
+  143 B unmask   5.48 us -> 0.094 us     58x
+  1 MB           36 MB/s -> 3125 MB/s    87x
+  per-message    9.10 us -> 3.47 us      2.6x  (110k -> 288k msg/s per core)
+
+## What Action Cable does
+
+websocket-driver 0.8.2 -- the gem Action Cable's WebSocket layer is built on --
+ships exactly ONE C source file: ext/websocket-driver/websocket_mask.c, and it
+contains exactly one function, the mask loop. Nothing else in the protocol is
+native. That is independent confirmation of the profile above, arrived at by a
+different project years earlier.
+
+Head to head (both C):
+
+              143 B        4 KB       1 MB
+  punicorn   745 MB/s   4293 MB/s   2500 MB/s
+  ws-driver  356 MB/s   1077 MB/s    882 MB/s
+                2.1x        4.0x        2.8x
+
+The gap is implementation, not language: websocket-driver walks one byte at a
+time with `mask_s[i % 4]` (a modulo per byte); punicorn XORs 8 bytes per
+iteration against a precomputed 64-bit key word.
+
+## The part that decides it for a Ractor server
+
+  Ractor.new { WebSocket::Mask.mask(...) }        -> Ractor::UnsafeError
+  Ractor.new { Punicorn::WebSocket::Native.unmask(...) } -> OK
+
+websocket-driver's extension does not declare rb_ext_ractor_safe, so it cannot
+be called from a connection Ractor at all. Punicorn could not have used the
+ecosystem's standard masking implementation even at its slower speed -- the
+Ractor-safety gap listed in the README's Known gaps, met in the one place it
+was guaranteed to matter.
+
+## Would the whole library have done?
+
+No, and the size is the smaller reason. websocket-driver's Ruby layer is 1597
+lines against this WebSocket layer's 335, but the difference is generality a
+single server does not use: draft-75/76 (202 lines, browsers from before 2011),
+a client driver (139), proxy support (66). The part that does the same job --
+hybi, RFC 6455 framing and handshake -- is 481 lines, the same order as ours.
+
+The deciding reason is Ractor: scanning its constants the way Puma's were
+scanned finds 16 of 44 non-shareable (frozen_string_literal is not enabled, so
+even Hybi::GUID, a String constant, is unshareable). Puma had 4 of 149. Using
+it from a connection Ractor would mean a freezing shim over a third of its
+constant table, re-broken by every release -- and that is before reaching the
+extension, which raises Ractor::UnsafeError anyway.
+
+So: the extension's one function, rewritten Ractor-safe, and nothing else.
+
+## Where it lives
+
+pumany/ext/ws_mask, built by tools/build_ws_mask.sh into build/<abi>/ beside
+puma_http11.so. Both servers share the WebSocket layer, punicorn already
+depends on pumany for Puma and its per-ABI native build, and the $LOAD_PATH
+entry both add for Puma finds ws_mask too -- no new mechanism, and the
+dependency arrow keeps pointing one way. The module is named WSMask rather
+than after either server, for the same reason.
+
+Both paths are kept: the extension is optional (pure Ruby runs if it is not
+built), and PUNICORN_NO_NATIVE_WS=1 forces the Ruby path so the fallback stays
+tested. test/websocket_test.rb passes both ways.

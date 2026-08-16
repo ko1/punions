@@ -1,0 +1,48 @@
+IO.select does not ride the M:N scheduler; IO#wait_readable does.
+
+The two look interchangeable when a connection needs to wait on its socket and
+something else at the same time. They are not, and the difference decides whether
+one-Ractor-per-connection scales at all: a parked connection must not hold a
+native thread.
+
+Isolated, no server involved -- 100 Ractors each parked on one pipe for 30s:
+
+  baseline (nothing parked)                       2 native threads
+  100 Ractors in io.wait_readable(30)            18 native threads
+  100 Ractors in IO.select([io], nil, nil, 30)  106 native threads
+
+Single descriptor in both cases, so this is IO.select itself, not the cost of
+watching two things.
+
+In the server, before and after. Idle keep-alive connections, native threads read
+from /proc/self/status via /stats:
+
+  connections   with IO.select   with wait_readable + 0.5s poll
+           16              21                              19
+           64              74                              19
+          256             274                              19
+
+The shutdown design changed because of this. A shutdown pipe selected on
+alongside the socket was the natural implementation and cost one native thread
+per idle connection. It was replaced by waking every 0.5s to re-read a
+Ractor::TVar flag, which bounds shutdown latency for idle connections and adds
+nothing to the per-request path. test/shutdown_test.rb now asserts the invariant.
+
+Waking a parked connection: three implementations, measured.
+
+  method                                 1024 idle conns    native threads
+  select on socket + shutdown pipe       (not measured)     ~1 per connection
+  wait_readable + 0.5s flag poll         12.0% of a core    20
+  wait_readable + server shutdown(2)      0.0% of a core    20
+
+Poll interval against idle CPU at 1024 connections: 0.5s -> 12.0%, 2s -> 3.7%,
+5s -> 1.0%, none -> 0.1%. The cost is the wake rate times an O(n) insert into the
+timer's waiter list, so it grows with connection count in both factors.
+
+The final design has the connection wait on nothing but its socket. The server
+wakes it with shutdown(2), which requires the server to still hold a valid
+descriptor for a connection it has handed away -- so the server owns every
+accepted socket and closes it, and the connection borrows the number and returns
+it on a Ractor::Port when finished. Until that return, the server is the only
+holder, so the number cannot be recycled while the server still associates it
+with that connection.

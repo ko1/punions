@@ -1,0 +1,33 @@
+[01:36:48] punicorn N=1000 held=1000 probe=53487.24rps p99=227.00us pss=519MB(base 19MB) nt=12 
+[01:37:02] pumany8 N=1000 held=1000 probe=43926.20rps p99=1.58ms pss=68MB(base 33MB) nt=34 
+[01:37:17] puma8x8 N=1000 held=1000 probe=31295.89rps p99=717.00us pss=127MB(base 99MB) nt=122 
+[01:37:34] punicorn N=5000 held=5000 probe=51927.46rps p99=236.00us pss=2519MB(base 18MB) nt=12 
+[01:37:50] pumany8 N=5000 held=5000 probe=42142.89rps p99=3.43ms pss=259MB(base 33MB) nt=34 
+[01:38:05] puma8x8 N=5000 held=5000 probe=23418.92rps p99=842.00us pss=188MB(base 100MB) nt=122 
+[01:38:50] punicorn N=10000 BOOT FAIL
+[01:39:04] pumany8 N=10000 held=10000 probe=40456.16rps p99=7.24ms pss=376MB(base 33MB) nt=34 
+[01:39:20] puma8x8 N=10000 held=10000 probe=16466.71rps p99=2.39ms pss=206MB(base 99MB) nt=122 
+[01:40:18] punicorn N=20000 held=20000 probe=50311.51rps p99=538.00us pss=10020MB(base 18MB) nt=12 
+[01:41:03] pumany8 N=20000 BOOT FAIL
+[01:41:44] puma8x8 N=20000 BOOT FAIL
+[01:41:44] DONE
+[01:43:11] punicorn N=10000 held=10000 probe=49304.72rps p99=0.96ms pss=5018MB(base 21MB) nt=12 
+[01:43:45] pumany8 N=10000 held=10000 probe=38992.28rps p99=7.15ms pss=377MB(base 34MB) nt=34 
+[01:44:23] puma8x8 N=10000 held=10000 probe=16133.12rps p99=1.08ms pss=212MB(base 100MB) nt=122 
+[01:45:20] punicorn N=20000 held=20000 probe=50785.69rps p99=319.00us pss=10021MB(base 21MB) nt=12 
+[01:45:51] pumany8 N=20000 held=8230 probe=0rps p99=? pss=335MB(base 34MB) nt=34 
+[01:46:13] puma8x8 N=20000 held=5572 probe=0rps p99=? pss=188MB(base 101MB) nt=122 
+[01:47:26] punicorn N=30000 held=30000 probe=46823.49rps p99=1.67ms pss=15023MB(base 21MB) nt=12 
+[01:48:43] pumany8 N=30000 held=28848 probe=34318.65rps p99=22.43ms pss=852MB(base 35MB) nt=34 
+[01:49:24] puma8x8 N=30000 held=30000 probe=6547.64rps p99=4.05ms pss=331MB(base 101MB) nt=122 
+[01:49:27] DONE
+# まとめ (2026-08-16 01:36-01:49): 長寿命接続 N 本保持中の probe(別接続 8 本の hello)
+#  N      punicorn                 pumany w8              puma w8t8
+#  1000   53,487rps/227us/519MB    43,926/1.58ms/68MB     31,296/717us/127MB
+#  5000   51,927/236us/2,519MB     42,143/3.43ms/259MB    23,419/842us/188MB
+# 10000   49,305/0.96ms/5,018MB    38,992/7.15ms/377MB    16,133/1.08ms/212MB
+# 20000   50,786/319us/10,021MB    保持失敗(8,230本)      保持失敗(5,572本)
+# 30000   46,823/1.67ms/15,023MB   34,319/22.43ms/852MB   6,548/4.05ms/331MB
+# => punicorn は 30k 保持でも probe -12% (p99 1.7ms)。puma は 1/5 に劣化、pumany は p99 14 倍。
+#    値札は接続あたり約 500KB (30k で 15GB)。NT は常に 12 本。
+#    BOOT FAIL の原因は $RANDOM のポート衝突(TIME_WAIT)。OS から空きポートを取る方式に変更済み。

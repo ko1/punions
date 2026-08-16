@@ -1,0 +1,3 @@
+{"max_cpu":4,"srv":"punicorn","ruby":"mn","wl":"hello","c":64,"arena":"unset","rps":93240.91,"p50":"679.00us","p99":"2.60ms","non2xx":"0","errs":"","pss_mb":368,"rss_mb":373,"procs":1,"threads":510}
+{"max_cpu":8,"srv":"punicorn","ruby":"mn","wl":"hello","c":64,"arena":"unset","rps":91618.72,"p50":"682.00us","p99":"2.87ms","non2xx":"0","errs":"","pss_mb":406,"rss_mb":411,"procs":1,"threads":525}
+{"max_cpu":16,"srv":"punicorn","ruby":"mn","wl":"hello","c":64,"arena":"unset","rps":92196.47,"p50":"674.00us","p99":"2.60ms","non2xx":"0","errs":"","pss_mb":387,"rss_mb":392,"procs":1,"threads":497}

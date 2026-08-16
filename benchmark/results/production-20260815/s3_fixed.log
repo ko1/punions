@@ -1,0 +1,8 @@
+[00:28:02] punicorn: master=1012191 procs=1
+[00:28:09] punicorn: 全プロセス終了まで 2061ms 残=0 / 長い要求='finished normally' ensure=ran / wrk[  178987 requests in 6.10s, 13.32MB read   Socket errors: connect 0, read 64, write 1512981, timeout 0 ]
+[00:28:10] puma8x8: master=1012312 procs=9
+[00:28:16] puma8x8: 全プロセス終了まで 2267ms 残=0 / 長い要求='finished normally' ensure=ran / wrk[  97753 requests in 6.10s, 7.27MB read   Socket errors: connect 0, read 63, write 1564787, timeout 0 ]
+[00:28:17] === stuck 8 本(=コア数)後の応答
+[00:28:35] punicorn stuck8: probe=000 in 12011ms
+[00:28:41] puma8x8 stuck8: probe=200 in 257ms
+[00:28:42] DONE

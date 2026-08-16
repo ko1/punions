@@ -49,13 +49,19 @@ server, and a Ractor per connection is the fastest arrangement of it measured
 here.
 
 > **On the numbers above and below.** The CPU-bound table was taken with wrk
-> driven from a second host, which is no longer part of this setup; this table
-> and the allocation table were re-measured locally with h2load
-> (`bench/compare.rb`). Rows within a table are comparable; rows across the two
-> methods are not, and none has been carried over from the other. The CPU-bound
-> table also predates the rackup-loader fix described below — `/cpu` evaluates
-> almost no string literals, so it is unlikely to move, but it has not been
-> re-run and should be read as provisional.
+> driven from a second host; this table and the allocation table were
+> re-measured locally with h2load (`benchmark/compare.rb`). Rows within a table
+> are comparable; rows across the two methods are not, and none has been
+> carried over from the other.
+>
+> The CPU-bound table predates the rackup-loader fix described below and was
+> long marked provisional for that reason. **It is no longer provisional**: the
+> whole matrix was re-measured on 2026-08-16 with remote wrk, three passes, and
+> `/cpu` came out a tie within 3% (punicorn 4456/4315/4204 against puma w8t8
+> 4338/4220/4130) — the same conclusion the provisional table reached. See
+> `benchmark/results/20260816-rerun/`. That run also drops `MALLOC_ARENA_MAX=2`,
+> which the production evaluation found harmful once the socket read-buffer fix
+> was in, so its memory column is not comparable to the one above.
 
 ### And on allocation it ties
 

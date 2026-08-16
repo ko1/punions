@@ -1,0 +1,16 @@
+# 設定正規化表 (2026-08-15, 実行前記録)
+共通:
+  server host  sp1 192.168.2.76, taskset -c 0-7 (8 cores)
+  load host    sp3 192.168.2.78, wrk/h2load
+  app          punicorn/examples/config.ru (全サーバ同一)
+  rack         3.2.6 (同一 builder 経路)
+  ulimit -n    server 65536 / load 65536
+  RUBY_MAX_CPU 8 (punicorn/pumany)
+  MALLOC_ARENA_MAX  未設定(既定) と 2 の両方を測る
+punicorn:  first_data_timeout=30 persistent_timeout=65 max_keep_alive=999 backlog=1024 (既定)
+puma w8t8: -w 8 -t 8:8, persistent_timeout 既定(20), max_fast_inline 既定
+puma w8t1: -w 8 -t 1:1
+pumany w8: -w 8 (thread per connection), RUBY_MN_THREADS=1
+falcon c8: --count 8
+ruby:      mnmaster 65443ec2a4 (= master + timer wheel + socket shrink) / 4.0.2 はカナリアのみ
+ 12:28:37 up 36 days, 18:16,  5 users,  load average: 0.20, 0.88, 2.26

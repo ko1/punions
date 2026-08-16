@@ -1,0 +1,54 @@
+### unmask_bench.rb
+all four agree
+
+size            bytes     word32    setbyte     bignum
+     64 B      7.81us     2.32us     4.29us     2.88us
+    143 B     16.90us     4.90us     9.41us     5.35us
+   1024 B    113.01us    25.25us    64.41us    30.73us
+  16384 B   1762.88us   378.71us  1027.60us   531.81us
+ 262144 B  28280.98us  6136.54us 16354.75us  9203.99us
+
+MB/s at 16KB:
+  m_bytes         9 MB/s
+  m_word32       43 MB/s
+  m_setbyte      16 MB/s
+  m_bignum       29 MB/s
+
+### ws_bench.rb (extension present)
+typical Cable message: 143 bytes
+  frame parse+unmask :   1.09 us/msg  (915855 msgs/s)
+  JSON.parse of it   :   0.73 us/msg  (1368198 msgs/s)
+  + nested JSON.parse:   0.52 us/msg
+  server frame encode:   0.44 us/msg
+
+unmask throughput by payload size:
+       64 B:    0.11 us  =    569 MB/s
+      256 B:    0.20 us  =   1310 MB/s
+     1024 B:    0.22 us  =   4551 MB/s
+    16384 B:    1.22 us  =  13462 MB/s
+   262144 B:  111.55 us  =   2350 MB/s
+
+### ws_bench.rb (PUNICORN_NO_NATIVE_WS=1, fallback)
+typical Cable message: 143 bytes
+  frame parse+unmask :   6.15 us/msg  (162701 msgs/s)
+  JSON.parse of it   :   0.76 us/msg  (1311879 msgs/s)
+  + nested JSON.parse:   0.54 us/msg
+  server frame encode:   0.39 us/msg
+
+unmask throughput by payload size:
+       64 B:    2.25 us  =     28 MB/s
+      256 B:    7.17 us  =     36 MB/s
+     1024 B:   26.49 us  =     39 MB/s
+    16384 B:  397.40 us  =     41 MB/s
+   262144 B: 6113.31 us  =     43 MB/s
+
+### ws_share.rb
+143B unmask: word32 0.14us, word64 5.29us
+full per-message path: 2.94us  (340412 msg/s per core)
+
+### ws_share.rb re-run after the label fix
+143B unmask: ws_mask.so 0.14us, word64(ruby) 5.80us
+full per-message path: 3.24us  (308736 msg/s per core)
+### ws_share.rb with PUNICORN_NO_NATIVE_WS=1
+143B unmask: word32(ruby) 5.43us, word64(ruby) 5.96us
+full per-message path: 9.08us  (110180 msg/s per core)

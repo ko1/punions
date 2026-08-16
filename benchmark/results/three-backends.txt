@@ -1,0 +1,36 @@
+The same cable layer and the same 12 games on three backends, and what one
+WebSocket connection costs each of them.
+
+  punicorn   one Ractor per connection   (shim/lib/punions/ractor_shim.rb unused)
+  pumany     one Thread per connection   (Ractor API mapped onto Thread+Queue)
+  puma       stock, a fixed thread pool  (same shim, plus shim/punions/puma_cable.rb)
+
+The examples are unmodified across all three: they are written against the
+Ractor API, and the shim supplies it where there are no Ractors.
+
+## Holding cable connections, then asking for an ordinary HTTP page
+   (benchmark/pool_exhaustion.rb; puma run with its default -t 5)
+
+  stock puma -t 5        1:OK  3:OK  5:STALL  6:HANDSHAKE-STALL  8:STALL
+  pumany (thread/conn)   1:OK  3:OK  5:OK     8:OK
+  punicorn (ractor/conn) 1:OK  3:OK  5:OK     8:OK
+
+Puma hands a pool thread a connection and takes it back when the response is
+written. A WebSocket never writes a last response, so the thread is held for
+the session: five connections exhaust the default pool, the server stops
+answering plain HTTP, and the sixth handshake never completes. Raising -t moves
+the cliff, it does not remove it -- the ceiling is the pool size.
+
+This is exactly why Action Cable does not serve WebSockets from the pool: it
+hijacks the socket out of Rack and runs its own nio4r event loop. The other two
+backends need no such machinery, because a parked connection costs them a
+green thread or a Ractor, both of which are cheap and neither of which is a
+scarce shared resource.
+
+## And the CPU side (results/thread-backend-comparison.txt)
+
+  fractal, 6 concurrent clients   punicorn 21.2 fps aggregate
+                                  pumany    5.8 fps aggregate
+
+So the three rows separate cleanly: puma bounds how many connections may exist
+at once, pumany removes that bound but shares one GVL, punicorn removes both.

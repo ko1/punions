@@ -39,7 +39,7 @@ does win is where the application does nothing and what remains is the server
 | `ws-mask/` | the one C extension: RFC 6455 unmasking, 80 lines, `rb_ext_ractor_safe`. |
 | `examples/ws/` | twelve games + MiniDB, backend-agnostic. |
 | `examples/config.ru` | the plain-HTTP benchmark app the servers are compared on. |
-| `benchmark/` | 23 harnesses. Results are written to `~/ruby/src/trials/punicorn-2026-08/results/`. |
+| `benchmark/` | 23 harnesses, and `benchmark/results/` with their recorded output. |
 | `deploy/` | two-stage Dockerfile + Caddy, for putting the playground on the internet. |
 | `tools/` | per-ABI extension builds. |
 
@@ -145,15 +145,18 @@ in one process, so an in-process actor is a legitimate shared store where
 
 ## Measurements
 
-Raw results, methods and the retracted claims live in the campaign directory
-`~/ruby/src/trials/punicorn-2026-08/`, not here. Two entries are worth reading
-for the method rather than the numbers:
+Recorded output is in [`benchmark/results/`](benchmark/results/), indexed by
+what each file answers; [`benchmark/README.md`](benchmark/README.md) says what
+is evaluated and how. The campaign's prose — what was believed, and when it was
+withdrawn — is in `~/ruby/src/trials/punicorn-2026-08/`.
 
-- **`README.md`** — the ~20% allocation gap that turned out not to be a Ractor
-  cost at all. Punicorn was compiling the application differently from Puma
+Two entries are worth reading for the method rather than the numbers:
+
+- the campaign **`README.md`** — the ~20% allocation gap that turned out not to
+  be a Ractor cost at all. Punicorn was compiling the application differently from Puma
   (`Puma::Rack::Builder` prepends a line; the real `Rack::Builder` does not),
   so its string literals were chilled and Puma's were not.
-- **`results/ws-mask-native.txt`** — the C extension takes unmasking from 61%
+- **`benchmark/results/ws-mask-native.txt`** — the C extension takes unmasking from 61%
   of the per-message path to below `JSON.parse`. Includes a correction: an
   earlier run reported the pure-Ruby numbers while believing the extension was
   loaded, because a `%w[]` on `$LOAD_PATH` never interpolated the build
@@ -169,8 +172,7 @@ and never `pkill -f` a server by name — the pattern matches your own shell.
   `punicorn/README.md`; it is the part most likely to want a Ruby-side fix.
 - Ractor warnings are still experimental and are filtered out of benchmark
   output, not silenced.
-- The CPU-bound table in `punicorn/README.md` predates the rackup-loader fix
-  and is marked provisional. `/cpu` evaluates almost no string literals so it
-  is unlikely to move, but it has not been re-run.
+- `compare.rb` and `soak.rb` had a path repaired for the monorepo move but
+  have not been run since; treat their next run as a smoke test.
 - MiniDB is single-process (above).
 - The 20k-connection ceiling has not been measured.

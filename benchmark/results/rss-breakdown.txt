@@ -1,0 +1,31 @@
+Where Punicorn's resident memory actually lives, by mapping.
+
+Summed from /proc/PID/smaps by mapping name (Rss, not virtual size). Punicorn,
+64 connections on /, h2load 30s, MALLOC_ARENA_MAX=2 RUBY_MAX_CPU=8, cores 0-7.
+This workload recycles connections at max_keep_alive=999, so roughly 67 Ractors
+are created and discarded per second.
+
+  idle  (total RSS 26 MB)   -- nothing above the 10 MB reporting threshold
+
+  after 30s churn (total RSS 2288 MB)
+    [heap]                                   1 region    1282 MB   brk: glibc main arena
+    [anon]                                 133 regions    900 MB   mmap: glibc secondary arena
+    [anon:Ruby:GC:default:page_pool_arena]   7 regions      94 MB   Ruby GC pages
+
+95% of resident memory is the C allocator, not the Ruby heap. Every Ractor malloc's
+its VM stack, machine stack and objspace structures; at ~67 Ractors/second glibc
+accumulates the freed blocks and does not return them, in both the brk arena and
+the mmap one.
+
+Virtual sizes tell the same story from the other side: mappings go from 195 to
+464, [heap] does not exist at idle, and [anon:Ruby:nt_alloc_thread_stack_chunk]
+goes from 3 regions to 149 -- though those stack chunks are reserved rather than
+resident and stay below the RSS threshold above.
+
+This is consistent with, not contrary to, the earlier malloc_trim(0) measurement
+that took a churned server from 2177 MB to 124 MB.
+
+Which term dominates depends entirely on the workload:
+  - connection churn (this test)          -> glibc arenas dominate, Ruby heap is 4%
+  - persistent connections + allocation   -> Ruby heaps dominate, 328 of 414 MB
+    (heap-census.txt, /alloc?n=2000, 64 held-open connections)

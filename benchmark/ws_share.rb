@@ -33,10 +33,16 @@ msg = JSON.generate(command: 'message',
                     data: JSON.generate(action: 'input', x: 612.4, y: 388.1))
 masked = msg.b.bytes.each_with_index.map { |b, i| b ^ KEY.getbyte(i & 3) }.pack('C*')
 N = 300_000
+# Frame.unmask dispatches to the C extension when it is loaded, so label the
+# row by what it actually ran rather than by the Ruby strategy it falls back to
+# -- reading "word32 0.14us" next to "word64 5.29us" invites the conclusion that
+# word32 is 38x word64, when the real comparison is C against Ruby.
+shipped = WebSocket::Frame::NATIVE ? 'ws_mask.so' : 'word32(ruby)'
 t32 = Benchmark.realtime { N.times { WebSocket::Frame.unmask(masked, KEY) } }
 t64 = Benchmark.realtime { N.times { m_word64(masked, KEY) } }
 raise 'mismatch' unless m_word64(masked, KEY) == WebSocket::Frame.unmask(masked, KEY)
-puts format('143B unmask: word32 %.2fus, word64 %.2fus', t32 * 1e6 / N, t64 * 1e6 / N)
+puts format('143B unmask: %s %.2fus, word64(ruby) %.2fus',
+            shipped, t32 * 1e6 / N, t64 * 1e6 / N)
 
 # End-to-end: the whole server-side path for one client message, minus sockets.
 # Parse frame -> JSON -> nested JSON -> dispatch decision -> reply frame.

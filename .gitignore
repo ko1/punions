@@ -12,3 +12,5 @@
 /punicorn/test/tmp_minidb_test/
 *.tar.zst
 *.log
+# ...except the recorded runs: a benchmark's log IS the result.
+!/benchmark/results/**/*.log

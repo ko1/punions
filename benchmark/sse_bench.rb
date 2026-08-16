@@ -37,7 +37,7 @@ def puma_argv(port, threads)
 end
 
 CONFIGS = [
-  ['pumany M:N',  ->(p) { [MASTER, File.join(ROOT, 'bin/pumany'), '-q', '-e', 'production',
+  ['pumany M:N',  ->(p) { [MASTER, File.join(ROOT, 'pumany/bin/pumany'), '-q', '-e', 'production',
                            '-b', "tcp://0.0.0.0:#{p}"] }, { 'RUBY_MN_THREADS' => '1' }],
   ['puma 0:2048', ->(p) { puma_argv(p, '0:2048') },  { 'RUBY_MN_THREADS' => '1' }],
   ['puma 0:20000', ->(p) { puma_argv(p, '0:20000') }, { 'RUBY_MN_THREADS' => '1' }],

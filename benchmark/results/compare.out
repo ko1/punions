@@ -1,0 +1,11 @@
+/                      punicorn            72571 rps  p50 880us     peak RSS  2127 MB  fail/err 0/0
+/                      puma -w 8 -t 1:1    55016 rps  p50 1.16ms    peak RSS   766 MB  fail/err 0/0
+/                      puma -w 8 -t 8:8    50395 rps  p50 1.27ms    peak RSS   741 MB  fail/err 0/0
+falcon c=8: did not come up; see /tmp/claude-1000/cmp.log
+
+/alloc?n=2000          punicorn             5871 rps  p50 10.89ms   peak RSS   421 MB  fail/err 0/0
+/alloc?n=2000          puma -w 8 -t 1:1     5837 rps  p50 10.95ms   peak RSS   236 MB  fail/err 0/0
+/alloc?n=2000          puma -w 8 -t 8:8     5697 rps  p50 11.23ms   peak RSS   234 MB  fail/err 0/0
+falcon c=8: did not come up; see /tmp/claude-1000/cmp.log
+
+written: /home/ko1/app/punicorn/bench/compare-results.json

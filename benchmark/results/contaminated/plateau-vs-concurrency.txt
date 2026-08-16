@@ -1,0 +1,22 @@
+conns   req/s     plateau RSS   allocator held   in free lists   actually in use
+    8    58258        403 MB        371 MB           340 MB          31.1 MB
+   16    55112        558 MB        516 MB           486 MB          30.1 MB
+   32    33124       1228 MB       1166 MB          1144 MB          22.8 MB
+   64    41743       1880 MB       1776 MB          1749 MB          26.6 MB
+  128    51912       3933 MB       3741 MB          3009 MB         732.4 MB
+
+benchmark/plateau.rb, 75s per level, / (hello), h2load, max_keep_alive=999,
+MALLOC_ARENA_MAX=2 RUBY_MAX_CPU=8, servers on cores 0-7, client on 8-15.
+"actually in use" = malloc_info's system-current minus its free-list total,
+sampled via SIGUSR2 immediately after the load ends.
+
+Reading:
+  - in use is flat at 25-30 MB regardless of concurrency
+  - the plateau scales with concurrent connections at roughly 30 MB each
+  - 8 connections at 58k req/s and 128 at 52k req/s have nearly the same request
+    rate, so nearly the same connection-recycling rate, yet differ 10x in
+    resident memory. The driver is concurrency, not churn rate.
+  - the 128-connection "in use" figure of 732 MB does not fit the series and is
+    treated as a bad sample (connections still in flight when USR2 landed)
+  - req/s varied 33k-58k across levels; the memory trend is monotone and an order
+    of magnitude, well outside that noise

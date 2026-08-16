@@ -1,0 +1,31 @@
+### rss_audit.rb punicorn
+
+punicorn  /alloc?n=2000
+  pid 2885848  ruby             HWM   393.9 MB  RSS   393.9 MB  threads  12  /home/ko1/ruby/install/mnfixrel/bin/ruby punicorn/bin/punico
+  1 processes; full tree HWM 394 MB, one-level (what compare.rb sums) 394 MB
+### rss_audit.rb puma
+
+puma -w 8 -t 1:1  /alloc?n=2000
+  pid 2885974  ruby             HWM    25.7 MB  RSS    25.7 MB  threads   2  puma 8.0.2 (tcp://[::]:9982) [punions]
+  pid 2885977  ruby             HWM    25.5 MB  RSS    25.5 MB  threads   8  puma: cluster worker 0: 2885974 [punions]
+  pid 2885980  ruby             HWM    25.4 MB  RSS    25.4 MB  threads   8  puma: cluster worker 1: 2885974 [punions]
+  pid 2885984  ruby             HWM    25.7 MB  RSS    25.7 MB  threads   8  puma: cluster worker 2: 2885974 [punions]
+  pid 2885989  ruby             HWM    25.6 MB  RSS    25.6 MB  threads   8  puma: cluster worker 3: 2885974 [punions]
+  pid 2885995  ruby             HWM    25.5 MB  RSS    25.5 MB  threads   8  puma: cluster worker 4: 2885974 [punions]
+  pid 2886000  ruby             HWM    25.4 MB  RSS    25.4 MB  threads   8  puma: cluster worker 5: 2885974 [punions]
+  pid 2886005  ruby             HWM    25.4 MB  RSS    25.4 MB  threads   8  puma: cluster worker 6: 2885974 [punions]
+  pid 2886019  ruby             HWM    25.4 MB  RSS    25.4 MB  threads   8  puma: cluster worker 7: 2885974 [punions]
+  9 processes; full tree HWM 229 MB, one-level (what compare.rb sums) 229 MB
+### rss_audit.rb falcon
+
+falcon c=8  /alloc?n=2000
+  pid 2886460  ruby             HWM    39.3 MB  RSS    38.6 MB  threads   2  /home/ko1/ruby/install/mnfixrel/bin/ruby /home/ko1/ruby/inst
+  pid 2886463  ruby             HWM    31.1 MB  RSS    31.1 MB  threads   2  http://127.0.0.1:9982 (C=6/6 R=0/9.06K L=0.977)
+  pid 2886466  ruby             HWM    31.9 MB  RSS    31.9 MB  threads   2  http://127.0.0.1:9982 (C=8/8 R=0/9.01K L=0.978)
+  pid 2886469  ruby             HWM    31.2 MB  RSS    31.2 MB  threads   2  http://127.0.0.1:9982 (C=7/7 R=0/8.48K L=0.978)
+  pid 2886472  ruby             HWM    31.3 MB  RSS    31.3 MB  threads   2  http://127.0.0.1:9982 (C=8/8 R=0/8.91K L=0.978)
+  pid 2886475  ruby             HWM    31.2 MB  RSS    31.2 MB  threads   2  http://127.0.0.1:9982 (C=12/12 R=0/9.32K L=0.977)
+  pid 2886478  ruby             HWM    31.2 MB  RSS    31.2 MB  threads   2  http://127.0.0.1:9982 (C=6/6 R=0/8.91K L=0.978)
+  pid 2886481  ruby             HWM    31.4 MB  RSS    31.4 MB  threads   2  http://127.0.0.1:9982 (C=7/7 R=0/8.49K L=0.978)
+  pid 2886484  ruby             HWM    31.7 MB  RSS    31.7 MB  threads   2  http://127.0.0.1:9982 (C=10/11 R=0/9.39K L=0.978)
+  9 processes; full tree HWM 290 MB, one-level (what compare.rb sums) 290 MB

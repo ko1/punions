@@ -1,0 +1,7 @@
+benchmark/rss_audit.rb, /alloc?n=2000, 64 connections, 15s
+Full process tree vs the one-level sum compare.rb uses. They agree for all three,
+so no server's workers were being missed.
+
+puma -w 8 -t 1:1   9 processes (master + 8 workers, ~26 MB each)  tree 234 MB  one-level 234 MB
+falcon c=8         9 processes (supervisor + 8, ~31 MB each)      tree 289 MB  one-level 289 MB
+punicorn           1 process, 10 native threads                   tree 409 MB  one-level 409 MB
