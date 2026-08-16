@@ -271,7 +271,7 @@ Needs a ruby with Ractors and the puma C extension built for its ABI. The
 extension comes from the sibling checkout:
 
 ```sh
-../pumany/tools/build_puma_ext.sh /path/to/ruby     # once per ruby ABI
+../tools/build_puma_ext.sh /path/to/ruby     # once per ruby ABI
 gem install ractor-tvar                             # optional, see below
 /path/to/ruby bin/punicorn -p 9292 examples/config.ru
 ```
@@ -497,7 +497,7 @@ Ractor-footprint fixes.
 Two scenarios at 64 connections, single runs. The rest of the previous
 campaign's grid — idle connections, I/O-bound concurrency, the concurrency
 ceiling, long-running sessions — has not been run here. The harness is next door
-in `../pumany/bench/` and `~/ruby/src/trials/pumany-2026-08/`.
+in `../benchmark/` and `~/ruby/src/trials/pumany-2026-08/`.
 
 Three questions worth asking first:
 

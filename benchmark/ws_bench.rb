@@ -1,10 +1,13 @@
 # Where does time go when a WebSocket message arrives? The frame layer is pure
 # Ruby; the question is whether that is the part worth a C extension.
-$LOAD_PATH.unshift File.expand_path('lib', '/home/ko1/app/punicorn')
-require 'punicorn/websocket'
+# cable/lib holds the WebSocket layer; build/<abi> holds ws_mask.so if built.
+['cable/lib', "build/#{RUBY_ENGINE}-#{RbConfig::CONFIG['ruby_version']}"].each do |d|
+  $LOAD_PATH.unshift File.expand_path("../#{d}", __dir__)
+end
+require 'punions/websocket'
 require 'json'
 require 'benchmark'
-include Punicorn
+include Punions
 
 def client_frame(payload, key = [0x12, 0x34, 0x56, 0x78].pack('C*'))
   payload = payload.b

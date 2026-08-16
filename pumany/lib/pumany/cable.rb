@@ -9,7 +9,7 @@
 #
 # Enable with PUMANY_CABLE=1 (plus PUMANY_CABLE_PATH / PUMANY_CABLE_PING):
 #
-#   PUMANY_CABLE=1 bin/pumany -b tcp://0.0.0.0:9294 ../punicorn/examples/demos.ru
+#   PUMANY_CABLE=1 bin/pumany -b tcp://0.0.0.0:9294 ../../examples/demos.ru
 shim_lib = File.expand_path('../../../shim/lib', __dir__)
 $LOAD_PATH.unshift(shim_lib) unless $LOAD_PATH.include?(shim_lib)
 require 'punions/ractor_shim'

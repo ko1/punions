@@ -1,8 +1,11 @@
-$LOAD_PATH.unshift '/home/ko1/app/punicorn/lib'
-require 'punicorn/websocket'
+# cable/lib holds the WebSocket layer; build/<abi> holds ws_mask.so if built.
+['cable/lib', "build/#{RUBY_ENGINE}-#{RbConfig::CONFIG['ruby_version']}"].each do |d|
+  $LOAD_PATH.unshift File.expand_path("../#{d}", __dir__)
+end
+require 'punions/websocket'
 require 'json'
 require 'benchmark'
-include Punicorn
+include Punions
 KEY = [0xde, 0xad, 0xbe, 0xef].pack('C*')
 
 def m_word64(payload, key)
