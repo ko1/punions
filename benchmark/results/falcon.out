@@ -1,5 +1,0 @@
-/                      falcon c=8          62251 rps  p50 1.03ms    peak RSS   283 MB  fail/err 0/0
-
-/alloc?n=2000          falcon c=8           5445 rps  p50 11.74ms   peak RSS   287 MB  fail/err 0/0
-
-written: /home/ko1/app/punicorn/bench/compare-results.json

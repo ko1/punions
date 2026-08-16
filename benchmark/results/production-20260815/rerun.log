@@ -1,7 +1,0 @@
-[23:43:11] start; uptime:  23:43:11 up 37 days,  5:31,  5 users,  load average: 14.18, 5.56, 2.54
-[23:47:53] rep1 done
-[23:52:35] rep2 done
-[23:57:08] rep3 done
-[23:57:08] overload c=4096 (各1回)
-[23:58:06] arena=2 (punicorn 新版) と ruby 4.0 canary
-[23:59:22] DONE; uptime:  23:59:22 up 37 days,  5:47,  5 users,  load average: 3.79, 9.56, 9.30

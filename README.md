@@ -156,7 +156,7 @@ Two entries are worth reading for the method rather than the numbers:
   be a Ractor cost at all. Punicorn was compiling the application differently from Puma
   (`Puma::Rack::Builder` prepends a line; the real `Rack::Builder` does not),
   so its string literals were chilled and Puma's were not.
-- **`benchmark/results/ws-mask-native.txt`** — the C extension takes unmasking from 61%
+- the campaign's **`results/ws-mask-native.txt`** — the C extension takes unmasking from 61%
   of the per-message path to below `JSON.parse`. Includes a correction: an
   earlier run reported the pure-Ruby numbers while believing the extension was
   loaded, because a `%w[]` on `$LOAD_PATH` never interpolated the build

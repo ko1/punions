@@ -134,7 +134,8 @@ report timings).
 
 The box is shared. Check the load and what else is running first — a
 neighbouring job on the same cores has already invalidated one round of results
-in this campaign (they are kept in `results/contaminated/`, not deleted).
+in this campaign (kept, not deleted, in the campaign directory's
+`results/contaminated/`).
 
 Never `pkill -f` a server by name: the pattern matches the shell that runs it,
 which is you.
@@ -147,7 +148,7 @@ files):
   comparable: `MALLOC_ARENA_MAX=2` was set for the earlier ones, and the
   production run later found that setting harmful;
 - the plateau and jemalloc results were taken while another job shared the
-  cores and are quarantined in `results/contaminated/`, not corrected;
+  cores and are quarantined in the campaign directory, not corrected;
 - that quarantine README used to claim clean re-runs existed. They do not. The
   re-measurement is still outstanding.
 

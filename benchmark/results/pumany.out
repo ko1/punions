@@ -1,3 +1,0 @@
-/alloc?n=2000          pumany 1 process     1471 rps  p50 43.40ms   peak RSS    38 MB  fail/err 0/0
-
-written: /home/ko1/app/punicorn/bench/compare-results.json
