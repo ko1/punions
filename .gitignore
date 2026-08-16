@@ -1,0 +1,14 @@
+# Per-ABI native build output (tools/build_exts.sh regenerates).
+/build/
+# Extension build artifacts.
+/ws-mask/*.o
+/ws-mask/*.so
+/ws-mask/Makefile
+/ws-mask/mkmf.log
+# Docker build staging (deploy/build.sh recreates it).
+/deploy/context/
+# MiniDB snapshots -- runtime data, not source.
+/examples/data/
+/punicorn/test/tmp_minidb_test/
+*.tar.zst
+*.log

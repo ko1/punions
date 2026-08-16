@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Punicorn Reflex</title>
+<!-- 早押し: press start, wait for GO, tap first. Tapping on red disqualifies
+     you for the round. All-time best reactions persist in MiniDB. -->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 14px/1.6 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .8rem; padding: 1rem; touch-action: manipulation;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  h1 a { color: #7a7a88; text-decoration: none; }
+  #pad {
+    width: 20rem; height: 14rem; border-radius: 1rem; cursor: pointer; user-select: none;
+    display: grid; place-content: center; font-size: 2rem; font-weight: 700;
+    background: #16161c; border: 1px solid #2c2c34; text-align: center;
+  }
+  #pad.armed { background: #7a1c1c; }
+  #pad.go { background: #1c7a2c; }
+  #best { color: #c8c8d4; }
+  #best .head { color: #6a6a7a; }
+  #hud { color: #9a9aa8; min-height: 1.5em; }
+</style>
+<h1><a href="/">←</a> 早押し <small>— GO で最初にタップした人が勝ち</small></h1>
+<div id="pad">start</div>
+<div id="best"></div>
+<div id="hud"><span id="me">–</span> · <span id="status">connecting…</span> · <span id="note"></span></div>
+<script>
+'use strict';
+const ADJ = ['brisk', 'sly', 'round', 'mellow', 'spicy', 'sleepy', 'shiny', 'grumpy'];
+const ANI = ['puma', 'unicorn', 'crab', 'newt', 'lambda', 'gopher', 'ferrite', 'rubyist'];
+const myId = Math.random().toString(36).slice(2, 10);
+const myName = `${ADJ[Math.floor(Math.random() * ADJ.length)]}-${ANI[Math.floor(Math.random() * ANI.length)]}`;
+const myColor = `hsl(${Math.floor(Math.random() * 360)} 85% 60%)`;
+document.getElementById('me').textContent = myName;
+
+const pad = document.getElementById('pad');
+const note = document.getElementById('note');
+let state = 'idle';
+
+const identifier = JSON.stringify({ channel: 'ReflexChannel', id: myId, name: myName, color: myColor });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+
+function act(action) {
+  ws.send(JSON.stringify({ command: 'message', identifier, data: JSON.stringify({ action }) }));
+}
+
+function setState(s, label) {
+  state = s;
+  pad.className = s === 'armed' ? 'armed' : s === 'go' ? 'go' : '';
+  pad.textContent = label;
+}
+
+function showBest(rows) {
+  document.getElementById('best').innerHTML =
+    '<span class="head">all-time fastest:</span> ' +
+    rows.map(([name, ms]) => `${name} ${ms}ms`).join(' · ');
+}
+
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') return ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+  if (msg.type === 'confirm_subscription') { status.textContent = 'live'; return; }
+  if (msg.type === 'ping' || !msg.message) return;
+  const m = msg.message;
+  switch (m.t) {
+    case 'hello':
+      showBest(m.best);
+      setState(m.state === 'idle' ? 'idle' : m.state, m.state === 'idle' ? 'start' : '…');
+      break;
+    case 'armed':
+      setState('armed', 'wait for green…');
+      note.textContent = '';
+      break;
+    case 'go':
+      setState('go', 'TAP!');
+      break;
+    case 'early':
+      note.textContent = `${m.name} jumped the gun! (out this round)`;
+      break;
+    case 'winner':
+      setState('idle', 'start');
+      note.textContent = `${m.name} wins — ${m.ms}ms`;
+      showBest(m.best);
+      break;
+  }
+};
+ws.onclose = () => { status.textContent = 'disconnected'; };
+
+pad.onpointerdown = () => {
+  if (state === 'idle') act('start');
+  else act('tap');
+};
+</script>

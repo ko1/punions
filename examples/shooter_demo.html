@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Punicorn Shooter</title>
+<!-- Co-op asteroids: pointer steers your ship, tap/click shoots toward the
+     pointer. Rocks split; being hit just bounces you home. -->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .6rem; padding: 1rem; touch-action: none;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  h1 a { color: #7a7a88; text-decoration: none; }
+  #wrap { position: relative; }
+  canvas { border: 1px solid #2c2c34; cursor: crosshair; display: block; }
+  #board { position: absolute; top: .5rem; right: .5rem; text-align: right;
+           color: #c8c8d4; background: #101014c0; padding: .3rem .6rem; }
+  #hud { color: #9a9aa8; }
+</style>
+<h1><a href="/">←</a> Punicorn Shooter <small>— move: pointer · shoot: tap</small></h1>
+<div id="wrap">
+  <canvas id="cv" width="800" height="600"></canvas>
+  <div id="board"></div>
+</div>
+<div id="hud"><span id="me">–</span> · <span id="status">connecting…</span></div>
+<script>
+'use strict';
+const W = 1000, H = 750;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const SX = cv.width / W, SY = cv.height / H;
+
+const ADJ = ['brisk', 'sly', 'round', 'mellow', 'spicy', 'sleepy', 'shiny', 'grumpy'];
+const ANI = ['puma', 'unicorn', 'crab', 'newt', 'lambda', 'gopher', 'ferrite', 'rubyist'];
+const myId = Math.random().toString(36).slice(2, 10);
+const myName = `${ADJ[Math.floor(Math.random() * ADJ.length)]}-${ANI[Math.floor(Math.random() * ANI.length)]}`;
+const myColor = `hsl(${Math.floor(Math.random() * 360)} 85% 60%)`;
+document.getElementById('me').textContent = myName;
+
+const identifier = JSON.stringify({ channel: 'ShooterChannel', id: myId, name: myName, color: myColor });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+let ready = false, lastSend = 0;
+
+function act(action, extra) {
+  ws.send(JSON.stringify({ command: 'message', identifier, data: JSON.stringify({ action, ...extra }) }));
+}
+
+function draw(s) {
+  ctx.fillStyle = '#101014';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  ctx.fillStyle = '#7a7a88';
+  for (const [x, y, r] of s.r) {
+    ctx.beginPath();
+    ctx.arc(x * SX, y * SY, r * SX, 0, 7);
+    ctx.fillStyle = '#3a3a46';
+    ctx.fill();
+    ctx.strokeStyle = '#7a7a88';
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#ffe119';
+  for (const [x, y] of s.b) ctx.fillRect(x * SX - 2, y * SY - 2, 4, 4);
+
+  const ships = s.p.map(([id, name, color, x, y, score]) => ({ id, name, color, x, y, score }));
+  for (const p of ships) {
+    ctx.beginPath();
+    ctx.arc(p.x * SX, p.y * SY, 9, 0, 7);
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    if (p.id === myId) { ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+    ctx.fillStyle = '#e8e8f0';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.name, p.x * SX, p.y * SY - 14);
+  }
+  document.getElementById('board').innerHTML =
+    [...ships].sort((a, b) => b.score - a.score).slice(0, 5).map(p =>
+      `<div><span style="color:${p.color}">●</span> ${p.name} ${p.score}</div>`).join('');
+}
+
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') return ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+  if (msg.type === 'confirm_subscription') { ready = true; status.textContent = 'live'; return; }
+  if (msg.type === 'ping' || !msg.message) return;
+  if (msg.message.t === 's') draw(msg.message);
+};
+ws.onclose = () => { status.textContent = 'disconnected'; };
+
+function world(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+cv.addEventListener('pointermove', (e) => {
+  if (!ready) return;
+  const now = performance.now();
+  if (now - lastSend < 40) return;
+  lastSend = now;
+  act('input', world(e));
+});
+cv.addEventListener('pointerdown', (e) => { if (ready) act('fire', world(e)); });
+</script>

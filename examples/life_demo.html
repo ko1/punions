@@ -1,0 +1,87 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Punicorn Life</title>
+<!-- Collaborative Game of Life: paint cells, the server steps the shared world
+     at 8 Hz, all change arrives as tick diffs. -->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .6rem; padding: 1rem;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  h1 a { color: #7a7a88; text-decoration: none; }
+  canvas { border: 1px solid #2c2c34; cursor: crosshair; image-rendering: pixelated;
+           width: 800px; height: 560px; }
+  #bar { display: flex; gap: .8rem; align-items: center; color: #9a9aa8; }
+  button {
+    font: inherit; color: #d8d8e0; background: #16161c;
+    border: 1px solid #2c2c34; padding: .2rem .8rem; cursor: pointer;
+  }
+  button:hover { border-color: #6a6a7a; }
+</style>
+<h1><a href="/">←</a> Punicorn Life <small>— one shared world, stepped server-side at 8 Hz</small></h1>
+<canvas id="cv" width="160" height="112"></canvas>
+<div id="bar">
+  <button id="rand">randomize</button>
+  <button id="clear">clear</button>
+  <span>drag to paint</span>
+  <span id="status">connecting…</span>
+</div>
+<script>
+'use strict';
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = cv.width, H = cv.height;
+let board = null;
+
+function drawCell(i) {
+  ctx.fillStyle = board[i] ? '#bfef45' : '#101014';
+  ctx.fillRect(i % W, Math.floor(i / W), 1, 1);
+}
+
+const identifier = JSON.stringify({ channel: 'LifeChannel' });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+let ready = false;
+
+function act(action, extra = {}) {
+  ws.send(JSON.stringify({
+    command: 'message', identifier,
+    data: JSON.stringify({ action, ...extra }),
+  }));
+}
+
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') return ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+  if (msg.type === 'confirm_subscription') { ready = true; status.textContent = 'live'; return; }
+  if (msg.type === 'ping' || !msg.message) return;
+  const m = msg.message;
+  if (m.t === 'snap') {
+    W = m.w; H = m.h;
+    board = Uint8Array.from(atob(m.px), ch => ch.charCodeAt(0));
+    for (let i = 0; i < board.length; i++) drawCell(i);
+  } else if (m.t === 'd' && board) {
+    for (const i of m.i) { board[i] ^= 1; drawCell(i); }
+  }
+};
+ws.onclose = () => { status.textContent = 'disconnected'; };
+
+let painting = false;
+function paint(e) {
+  if (!ready || !board) return;
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * W);
+  const y = Math.floor((e.clientY - r.top) / r.height * H);
+  act('paint', { x, y });
+}
+cv.addEventListener('mousedown', (e) => { painting = true; paint(e); });
+window.addEventListener('mouseup', () => { painting = false; });
+cv.addEventListener('mousemove', (e) => { if (painting) paint(e); });
+document.getElementById('rand').onclick = () => act('randomize');
+document.getElementById('clear').onclick = () => act('clear');
+</script>

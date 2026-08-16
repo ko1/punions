@@ -1,0 +1,52 @@
+$LOAD_PATH.unshift '/home/ko1/app/punicorn/lib'
+require 'punicorn/websocket'
+require 'json'
+require 'benchmark'
+include Punicorn
+KEY = [0xde, 0xad, 0xbe, 0xef].pack('C*')
+
+def m_word64(payload, key)
+  len = payload.bytesize
+  return payload if len < 8
+  words = len / 8
+  k = (key * 2).unpack1('Q>')
+  data = payload.unpack("Q>#{words}")
+  i = 0
+  while i < words
+    data[i] ^= k
+    i += 1
+  end
+  out = data.pack("Q>#{words}")
+  rem = len - words * 8
+  if rem > 0
+    kb = key.bytes
+    payload.byteslice(words * 8, rem).bytes.each_with_index { |b, j| out << (b ^ kb[j & 3]).chr }
+  end
+  out
+end
+
+msg = JSON.generate(command: 'message',
+                    identifier: JSON.generate(channel: 'ArenaChannel', id: 'abc12345'),
+                    data: JSON.generate(action: 'input', x: 612.4, y: 388.1))
+masked = msg.b.bytes.each_with_index.map { |b, i| b ^ KEY.getbyte(i & 3) }.pack('C*')
+N = 300_000
+t32 = Benchmark.realtime { N.times { WebSocket::Frame.unmask(masked, KEY) } }
+t64 = Benchmark.realtime { N.times { m_word64(masked, KEY) } }
+raise 'mismatch' unless m_word64(masked, KEY) == WebSocket::Frame.unmask(masked, KEY)
+puts format('143B unmask: word32 %.2fus, word64 %.2fus', t32 * 1e6 / N, t64 * 1e6 / N)
+
+# End-to-end: the whole server-side path for one client message, minus sockets.
+# Parse frame -> JSON -> nested JSON -> dispatch decision -> reply frame.
+frame = ([0x81, 0x80 | 126, masked.bytesize].pack('C2n') + KEY + masked)
+reply = JSON.generate('identifier' => 'x', 'message' => { 't' => 'ok' })
+te = Benchmark.realtime do
+  parser = WebSocket::Parser.new
+  N.times do
+    parser.feed(frame) do |ev|
+      m = JSON.parse(ev[1])
+      JSON.parse(m['data'])
+      WebSocket::Frame.serialize(1, reply)
+    end
+  end
+end
+puts format('full per-message path: %.2fus  (%.0f msg/s per core)', te * 1e6 / N, N / te)

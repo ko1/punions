@@ -1,0 +1,92 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Punicorn Place</title>
+<!-- Shared pixel canvas: click/drag to paint. Join gets a snapshot; edits
+     arrive as 10 Hz coalesced diff batches from the place actor. -->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .6rem; padding: 1rem;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  h1 a { color: #7a7a88; text-decoration: none; }
+  canvas { border: 1px solid #2c2c34; cursor: crosshair; image-rendering: pixelated;
+           width: 768px; height: 576px; }
+  #pal { display: flex; gap: 4px; }
+  #pal div { width: 24px; height: 24px; border: 2px solid transparent; cursor: pointer; }
+  #pal div.sel { border-color: #fff; }
+  #hud { color: #9a9aa8; }
+</style>
+<h1><a href="/">←</a> Punicorn Place <small>— shared canvas, snapshot + coalesced diffs</small></h1>
+<canvas id="cv" width="128" height="96"></canvas>
+<div id="pal"></div>
+<div id="hud"><span id="status">connecting…</span></div>
+<script>
+'use strict';
+const PALETTE = ['#101014', '#ffffff', '#9a9aa8', '#3a3a46',
+                 '#e6194b', '#f58231', '#ffe119', '#bfef45',
+                 '#3cb44b', '#42d4f4', '#4363d8', '#911eb4',
+                 '#f032e6', '#a9645c', '#469990', '#e0c47f'];
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = cv.width, H = cv.height;
+let color = 4;
+
+const pal = document.getElementById('pal');
+PALETTE.forEach((c, i) => {
+  const d = document.createElement('div');
+  d.style.background = c;
+  d.className = i === color ? 'sel' : '';
+  d.onclick = () => {
+    color = i;
+    pal.querySelectorAll('div').forEach((x, j) => x.className = j === i ? 'sel' : '');
+  };
+  pal.append(d);
+});
+
+function setPix(i, c) {
+  ctx.fillStyle = PALETTE[c] || '#f0f';
+  ctx.fillRect(i % W, Math.floor(i / W), 1, 1);
+}
+
+const identifier = JSON.stringify({ channel: 'PlaceChannel' });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+let ready = false;
+
+ws.onopen = () => ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') return ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+  if (msg.type === 'confirm_subscription') { ready = true; status.textContent = 'live'; return; }
+  if (msg.type === 'ping' || !msg.message) return;
+  const m = msg.message;
+  if (m.t === 'snap') {
+    W = m.w; H = m.h;
+    const bytes = Uint8Array.from(atob(m.px), ch => ch.charCodeAt(0));
+    for (let i = 0; i < bytes.length; i++) setPix(i, bytes[i]);
+  } else if (m.t === 'px') {
+    for (const [i, c] of m.d) setPix(i, c);
+  }
+};
+ws.onclose = () => { status.textContent = 'disconnected'; };
+
+let painting = false;
+function paint(e) {
+  if (!ready) return;
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * W);
+  const y = Math.floor((e.clientY - r.top) / r.height * H);
+  setPix(y * W + x, color); // local echo; the diff broadcast will agree
+  ws.send(JSON.stringify({
+    command: 'message', identifier,
+    data: JSON.stringify({ action: 'put', x, y, c: color }),
+  }));
+}
+cv.addEventListener('mousedown', (e) => { painting = true; paint(e); });
+window.addEventListener('mouseup', () => { painting = false; });
+cv.addEventListener('mousemove', (e) => { if (painting) paint(e); });
+</script>

@@ -1,0 +1,113 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Punicorn Race</title>
+<!-- 連打レース: mash the big button, first to the flag wins. Needs 2+ players. -->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 14px/1.6 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .8rem; padding: 1rem; touch-action: manipulation;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  h1 a { color: #7a7a88; text-decoration: none; }
+  #track { width: min(40rem, 92vw); display: grid; gap: .4rem; }
+  .lane { display: flex; align-items: center; gap: .4rem; }
+  .lane .name { width: 9rem; color: #c8c8d4; overflow: hidden; white-space: nowrap; }
+  .lane .bar { flex: 1; background: #16161c; border: 1px solid #2c2c34; height: 1.6rem; position: relative; }
+  .lane .runner { position: absolute; top: 0; height: 100%; display: grid; place-content: center;
+                  transition: left .1s linear; font-size: 1.1rem; }
+  #tap {
+    width: min(40rem, 92vw); height: 7rem; font: inherit; font-size: 2rem; font-weight: 700;
+    color: #d8d8e0; background: #16161c; border: 1px solid #2c2c34; border-radius: 1rem;
+    cursor: pointer; user-select: none;
+  }
+  #tap:active { background: #1c2c1c; }
+  #hud { color: #9a9aa8; min-height: 1.5em; }
+</style>
+<h1><a href="/">←</a> 連打レース <small>— first to the flag 🏁 (2+ players)</small></h1>
+<div id="track"></div>
+<button id="tap">start</button>
+<div id="hud"><span id="me">–</span> · <span id="status">connecting…</span> · <span id="note"></span></div>
+<script>
+'use strict';
+const GOAL = 60;
+const ADJ = ['brisk', 'sly', 'round', 'mellow', 'spicy', 'sleepy', 'shiny', 'grumpy'];
+const ANI = ['puma', 'unicorn', 'crab', 'newt', 'lambda', 'gopher', 'ferrite', 'rubyist'];
+const myId = Math.random().toString(36).slice(2, 10);
+const myName = `${ADJ[Math.floor(Math.random() * ADJ.length)]}-${ANI[Math.floor(Math.random() * ANI.length)]}`;
+const myColor = `hsl(${Math.floor(Math.random() * 360)} 85% 60%)`;
+document.getElementById('me').textContent = myName;
+
+const tapBtn = document.getElementById('tap');
+const note = document.getElementById('note');
+let state = 'waiting';
+
+const identifier = JSON.stringify({ channel: 'RaceChannel', id: myId, name: myName, color: myColor });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+
+function act(action) {
+  ws.send(JSON.stringify({ command: 'message', identifier, data: JSON.stringify({ action }) }));
+}
+
+function drawTrack(players) {
+  document.getElementById('track').innerHTML = players.map(([name, color, pos]) => `
+    <div class="lane">
+      <span class="name" style="color:${color}">${name}</span>
+      <div class="bar">
+        <span class="runner" style="left:${Math.min(96, pos / GOAL * 96)}%">🏃</span>
+      </div>
+      <span>🏁</span>
+    </div>`).join('');
+}
+
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') return ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+  if (msg.type === 'confirm_subscription') { status.textContent = 'live'; return; }
+  if (msg.type === 'ping' || !msg.message) return;
+  const m = msg.message;
+  switch (m.t) {
+    case 'hello':
+      state = m.state;
+      drawTrack(m.p);
+      tapBtn.textContent = state === 'racing' ? 'TAP TAP TAP!' : 'start';
+      break;
+    case 'countdown':
+      state = 'countdown';
+      drawTrack(m.p);
+      note.textContent = '';
+      let n = m.secs;
+      tapBtn.textContent = n;
+      const iv = setInterval(() => { n--; if (n > 0) tapBtn.textContent = n; else clearInterval(iv); }, 1000);
+      break;
+    case 'go':
+      state = 'racing';
+      tapBtn.textContent = 'TAP TAP TAP!';
+      break;
+    case 'pos':
+      drawTrack(m.p);
+      break;
+    case 'finish':
+      state = 'finished';
+      tapBtn.textContent = 'start';
+      note.innerHTML = `<span style="color:${m.color}">${m.name}</span> wins! 🎉`;
+      break;
+    case 'reset':
+      state = 'waiting';
+      drawTrack(m.p);
+      break;
+  }
+};
+ws.onclose = () => { status.textContent = 'disconnected'; };
+
+tapBtn.onpointerdown = (e) => {
+  e.preventDefault();
+  if (state === 'waiting' || state === 'finished') act('start');
+  else if (state === 'racing') act('tap');
+};
+</script>

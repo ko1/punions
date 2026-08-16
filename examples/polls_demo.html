@@ -1,0 +1,165 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Punicorn Polls</title>
+<!-- Live voting on MiniDB. Left: poll list (click to open) + create form.
+     Right: the open poll with live bars. Votes lock for 60s (watch the ttl
+     countdown), then you may change your mind. Polls survive server restarts. -->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 14px/1.6 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .6rem; padding: 1rem;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  h1 a { color: #7a7a88; text-decoration: none; }
+  #cols { display: flex; gap: .8rem; }
+  #left, #right { border: 1px solid #2c2c34; padding: .8rem; width: 22rem; height: 26rem; overflow-y: auto; }
+  #right { width: 26rem; }
+  .poll { cursor: pointer; padding: .2rem 0; color: #c8c8d4; }
+  .poll:hover { color: #fff; text-decoration: underline; }
+  .poll.sel { color: #fff; font-weight: 600; }
+  form.new { display: flex; flex-direction: column; gap: .4rem; margin-bottom: .8rem;
+             padding-bottom: .8rem; border-bottom: 1px solid #2c2c34; }
+  input, button {
+    font: inherit; color: #d8d8e0; background: #16161c;
+    border: 1px solid #2c2c34; padding: .3rem .6rem;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: #6a6a7a; }
+  .bar { margin: .5rem 0; cursor: pointer; }
+  .bar .label { display: flex; justify-content: space-between; }
+  .bar .track { background: #1c1c24; height: 14px; }
+  .bar .fill { background: #4363d8; height: 14px; width: 0; transition: width .3s; }
+  .bar.mine .fill { background: #3cb44b; }
+  .bar:hover .track { outline: 1px solid #6a6a7a; }
+  #note { color: #9a9aa8; min-height: 1.5em; }
+  .muted { color: #6a6a7a; }
+</style>
+<h1><a href="/">←</a> Punicorn Polls <small>— live votes on MiniDB, survives restarts</small></h1>
+<div id="cols">
+  <div id="left">
+    <form class="new" id="newf">
+      <input id="q" placeholder="question" maxlength="120">
+      <input id="opts" placeholder="options, comma separated" maxlength="200">
+      <button>create poll</button>
+    </form>
+    <div id="list" class="muted">loading…</div>
+  </div>
+  <div id="right"><div class="muted">pick a poll</div></div>
+</div>
+<div id="note"><span id="status">connecting…</span></div>
+<script>
+'use strict';
+const myId = localStorage.punicornPollsId ||= Math.random().toString(36).slice(2, 10);
+const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+const lobbyIdent = JSON.stringify({ channel: 'PollChannel', id: myId });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+let ready = false;
+
+const polls = new Map(); // id -> poll
+let openId = null, openIdent = null, openPoll = null;
+let myVote = null, lockUntil = 0;
+
+function send(command, identifier, data) {
+  const msg = { command, identifier };
+  if (data) msg.data = JSON.stringify(data);
+  ws.send(JSON.stringify(msg));
+}
+
+function drawList() {
+  const el = document.getElementById('list');
+  el.className = '';
+  el.innerHTML = [...polls.values()].sort((a, b) => b.id - a.id).map(p =>
+    `<div class="poll${p.id === openId ? ' sel' : ''}" data-id="${p.id}">${esc(p.q)}</div>`
+  ).join('') || '<span class="muted">no polls yet — make one</span>';
+  el.querySelectorAll('.poll').forEach(d => d.onclick = () => openPollById(+d.dataset.id));
+}
+
+function openPollById(id) {
+  if (openIdent) send('unsubscribe', openIdent);
+  openId = id;
+  openPoll = null;
+  myVote = null;
+  openIdent = JSON.stringify({ channel: 'PollChannel', id: myId, poll: id });
+  send('subscribe', openIdent);
+  drawList();
+}
+
+function drawPoll(tallies) {
+  if (!openPoll) return;
+  const total = tallies.reduce((a, b) => a + b, 0) || 1;
+  document.getElementById('right').innerHTML =
+    `<b>${esc(openPoll.q)}</b><div class="muted">${total === 1 && !tallies.some(t => t) ? 'no votes yet' : `${tallies.reduce((a, b) => a + b, 0)} votes`} · click a bar to vote</div>` +
+    openPoll.opts.map((o, i) => `
+      <div class="bar${myVote === i ? ' mine' : ''}" data-i="${i}">
+        <div class="label"><span>${esc(o)}</span><span>${tallies[i]}</span></div>
+        <div class="track"><div class="fill" style="width:${Math.round(tallies[i] * 100 / total)}%"></div></div>
+      </div>`).join('');
+  document.querySelectorAll('.bar').forEach(b =>
+    b.onclick = () => send('message', openIdent, { action: 'vote', opt: +b.dataset.i }));
+}
+
+setInterval(() => {
+  const left = Math.ceil((lockUntil - Date.now()) / 1000);
+  if (left > 0) status.textContent = `voted — you can change it in ${left}s`;
+}, 500);
+
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') return send('subscribe', lobbyIdent);
+  if (msg.type === 'confirm_subscription') {
+    if (msg.identifier === lobbyIdent) { ready = true; status.textContent = 'live'; }
+    return;
+  }
+  if (msg.type === 'reject_subscription') {
+    if (msg.identifier === openIdent) document.getElementById('right').innerHTML = '<span class="muted">poll is gone</span>';
+    return;
+  }
+  if (msg.type === 'ping' || !msg.message) return;
+  const m = msg.message;
+  switch (m.t) {
+    case 'list':
+      m.polls.forEach(p => polls.set(p.id, p));
+      drawList();
+      break;
+    case 'new':
+      polls.set(m.poll.id, m.poll);
+      drawList();
+      break;
+    case 'state':
+      openPoll = m.poll;
+      myVote = m.voted;
+      if (m.ttl) lockUntil = Date.now() + m.ttl * 1000;
+      drawPoll(m.tallies);
+      break;
+    case 'tally':
+      if (msg.identifier === openIdent) drawPoll(m.tallies);
+      break;
+    case 'accepted':
+      myVote = m.voted;
+      lockUntil = Date.now() + m.ttl * 1000;
+      break;
+    case 'already':
+      lockUntil = Date.now() + (m.ttl || 0) * 1000;
+      status.textContent = `already voted — change allowed in ${Math.ceil(m.ttl || 0)}s`;
+      break;
+  }
+};
+ws.onclose = () => { status.textContent = 'disconnected'; };
+
+document.getElementById('newf').onsubmit = (e) => {
+  e.preventDefault();
+  if (!ready) return;
+  const q = document.getElementById('q').value.trim();
+  const opts = document.getElementById('opts').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (!q || opts.length < 2) { status.textContent = 'need a question and 2+ options'; return; }
+  send('message', lobbyIdent, { action: 'create', q, opts });
+  document.getElementById('q').value = '';
+  document.getElementById('opts').value = '';
+};
+</script>

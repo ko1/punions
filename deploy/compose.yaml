@@ -1,0 +1,29 @@
+# docker compose up -d                       # with CADDY_DOMAIN set: TLS via Caddy
+# docker compose up -d punicorn              # plain http on :9292 (local test)
+services:
+  punicorn:
+    build: ./context
+    restart: unless-stopped
+    stop_grace_period: 20s        # > shutdown_timeout: drain finishes, MiniDB flushes
+    volumes:
+      - playground-data:/app/punicorn/examples/data
+    ports:
+      - "9292:9292"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      - CADDY_DOMAIN=${CADDY_DOMAIN:?set CADDY_DOMAIN, e.g. demo.example.eu}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - punicorn
+
+volumes:
+  playground-data:
+  caddy-data:

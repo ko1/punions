@@ -1,0 +1,180 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Punicorn Chat</title>
+<!-- Rooms via #hash (e.g. /chat#ruby). Presence roster on the right; click a
+     name (or type "/w name message") to whisper -- delivered on that user's
+     private stream, invisible to the room. -->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 14px/1.6 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .6rem; padding: 1rem;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  h1 a { color: #7a7a88; text-decoration: none; }
+  #cols { display: flex; gap: .6rem; }
+  #log { border: 1px solid #2c2c34; width: 34rem; height: 24rem; overflow-y: auto; padding: .6rem; }
+  #who { border: 1px solid #2c2c34; width: 11rem; height: 24rem; overflow-y: auto; padding: .6rem; }
+  #who .u { cursor: pointer; }
+  #who .u:hover { text-decoration: underline; }
+  #who .head { color: #6a6a7a; margin-bottom: .3rem; }
+  #log .sys { color: #6a6a7a; }
+  #log .dm { color: #d8b4fe; }
+  #log .name { font-weight: 600; }
+  form { display: flex; gap: .5rem; width: 46rem; }
+  input {
+    flex: 1; font: inherit; color: #d8d8e0; background: #16161c;
+    border: 1px solid #2c2c34; padding: .3rem .6rem;
+  }
+  button {
+    font: inherit; color: #d8d8e0; background: #16161c;
+    border: 1px solid #2c2c34; padding: .3rem .9rem; cursor: pointer;
+  }
+  #hud { color: #9a9aa8; min-height: 1.5em; }
+</style>
+<h1><a href="/">←</a> Punicorn Chat <small>— room: <span id="room"></span> (change via #hash) · click a name to whisper</small></h1>
+<div id="cols">
+  <div id="log"></div>
+  <div id="who"><div class="head">online</div></div>
+</div>
+<form id="f">
+  <input id="msg" autocomplete="off" placeholder='say something, or "/w name message"'>
+  <button>send</button>
+</form>
+<div id="hud"><span id="me"></span> · <span id="status">connecting…</span> · <span id="typing"></span></div>
+<script>
+'use strict';
+const room = (location.hash.slice(1) || 'lobby').toLowerCase();
+document.getElementById('room').textContent = room;
+window.addEventListener('hashchange', () => location.reload());
+
+const ADJ = ['brisk', 'sly', 'round', 'mellow', 'spicy', 'sleepy', 'shiny', 'grumpy'];
+const ANI = ['puma', 'unicorn', 'crab', 'newt', 'lambda', 'gopher', 'ferrite', 'rubyist'];
+const myId = Math.random().toString(36).slice(2, 10);
+const myName = `${ADJ[Math.floor(Math.random() * ADJ.length)]}-${ANI[Math.floor(Math.random() * ANI.length)]}`;
+const myColor = `hsl(${Math.floor(Math.random() * 360)} 85% 65%)`;
+document.getElementById('me').textContent = myName;
+
+const log = document.getElementById('log');
+const input = document.getElementById('msg');
+const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+function line(html, cls) {
+  const div = document.createElement('div');
+  if (cls) div.className = cls;
+  div.innerHTML = html;
+  log.append(div);
+  div.scrollIntoView();
+}
+
+// ---- roster ----------------------------------------------------------------
+const roster = new Map(); // id -> {name, color}
+function drawWho() {
+  const who = document.getElementById('who');
+  who.innerHTML = '<div class="head">online</div>';
+  for (const [id, u] of roster) {
+    const d = document.createElement('div');
+    d.className = 'u';
+    d.innerHTML = `<span style="color:${esc(u.color)}">●</span> ${esc(u.name)}${id === myId ? ' (you)' : ''}`;
+    if (id !== myId) d.onclick = () => { input.value = `/w ${u.name} `; input.focus(); };
+    who.append(d);
+  }
+}
+
+// ---- typing indicator ------------------------------------------------------
+const typers = new Map(); // id -> {name, at}
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, t] of typers) if (now - t.at > 3000) typers.delete(id);
+  const names = [...typers.values()].map(t => t.name);
+  document.getElementById('typing').textContent =
+    names.length ? `${names.join(', ')} is typing…` : '';
+}, 400);
+
+// ---- render ----------------------------------------------------------------
+function show(m) {
+  switch (m.t) {
+    case 'msg':
+      line(`<span class="name" style="color:${esc(m.color)}">${esc(m.name)}</span> ${esc(m.body)}`);
+      typers.delete(m.id);
+      break;
+    case 'dm':
+      line(`<span class="name" style="color:${esc(m.color)}">${esc(m.from)}</span> (whisper) ${esc(m.body)}`, 'dm');
+      break;
+    case 'dm_echo': {
+      const to = roster.get(m.to);
+      line(`→ ${esc(to ? to.name : m.to)} (whisper) ${esc(m.body)}`, 'dm');
+      break;
+    }
+    case 'join':
+      roster.set(m.id, { name: m.name, color: m.color });
+      drawWho();
+      if (m.id !== myId) line(`${esc(m.name)} joined`, 'sys');
+      break;
+    case 'leave':
+      roster.delete(m.id);
+      typers.delete(m.id);
+      drawWho();
+      line(`${esc(m.name)} left`, 'sys');
+      break;
+    case 'typing':
+      if (m.id !== myId) typers.set(m.id, { name: m.name, at: Date.now() });
+      break;
+  }
+}
+
+// ---- cable -----------------------------------------------------------------
+const identifier = JSON.stringify({ channel: 'ChatChannel', room, id: myId, name: myName, color: myColor });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+let ready = false;
+
+function act(action, extra = {}) {
+  ws.send(JSON.stringify({
+    command: 'message', identifier,
+    data: JSON.stringify({ action, ...extra }),
+  }));
+}
+
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') return ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+  if (msg.type === 'confirm_subscription') { ready = true; status.textContent = 'live'; return; }
+  if (msg.type === 'ping' || !msg.message) return;
+  const m = msg.message;
+  if (m.t === 'hello') {
+    m.log.forEach(show);
+    for (const u of m.roster) roster.set(u.id, { name: u.name, color: u.color });
+    drawWho();
+    return;
+  }
+  show(m);
+};
+ws.onclose = () => { status.textContent = 'disconnected'; };
+
+// ---- input -----------------------------------------------------------------
+let lastTyping = 0;
+input.addEventListener('input', () => {
+  if (!ready || input.value.startsWith('/')) return;
+  const now = Date.now();
+  if (now - lastTyping > 1500) { lastTyping = now; act('typing'); }
+});
+
+document.getElementById('f').onsubmit = (e) => {
+  e.preventDefault();
+  const raw = input.value.trim();
+  if (!raw || !ready) return;
+  const w = raw.match(/^\/w\s+(\S+)\s+(.+)$/);
+  if (w) {
+    const target = [...roster.entries()].find(([, u]) => u.name === w[1]);
+    if (!target) { line(`no such user: ${esc(w[1])}`, 'sys'); return; }
+    act('whisper', { to: target[0], body: w[2] });
+  } else {
+    act('speak', { body: raw });
+  }
+  input.value = '';
+};
+</script>

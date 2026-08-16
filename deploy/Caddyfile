@@ -1,0 +1,6 @@
+# TLS termination for the playground. Set CADDY_DOMAIN, point the domain's DNS
+# at the box, and Caddy fetches the Let's Encrypt cert itself. WebSocket
+# upgrade is proxied transparently.
+{$CADDY_DOMAIN} {
+    reverse_proxy punicorn:9292
+}

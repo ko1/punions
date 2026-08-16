@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Punicorn Mole</title>
+<!-- Whack-a-mole: everyone sees the same moles; the first tap gets the point
+     (the room actor's message order is the referee). -->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 14px/1.6 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .8rem; padding: 1rem; touch-action: manipulation;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  h1 a { color: #7a7a88; text-decoration: none; }
+  #grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; }
+  .cell {
+    width: 5.2rem; height: 5.2rem; font-size: 2.6rem;
+    background: #16161c; border: 1px solid #2c2c34; border-radius: .5rem;
+    display: grid; place-content: center; cursor: pointer; user-select: none;
+  }
+  .cell:active { background: #1c1c24; }
+  .cell .who { font-size: .8rem; }
+  #board { display: flex; gap: 1rem; color: #c8c8d4; flex-wrap: wrap; }
+  #hud { color: #9a9aa8; }
+</style>
+<h1><a href="/">←</a> もぐらたたき <small>— first tap wins, the actor is the referee</small></h1>
+<div id="grid"></div>
+<div id="board"></div>
+<div id="hud"><span id="me">–</span> · <span id="status">connecting…</span></div>
+<script>
+'use strict';
+const CELLS = 12;
+const ADJ = ['brisk', 'sly', 'round', 'mellow', 'spicy', 'sleepy', 'shiny', 'grumpy'];
+const ANI = ['puma', 'unicorn', 'crab', 'newt', 'lambda', 'gopher', 'ferrite', 'rubyist'];
+const myId = Math.random().toString(36).slice(2, 10);
+const myName = `${ADJ[Math.floor(Math.random() * ADJ.length)]}-${ANI[Math.floor(Math.random() * ANI.length)]}`;
+const myColor = `hsl(${Math.floor(Math.random() * 360)} 85% 60%)`;
+document.getElementById('me').textContent = myName;
+
+const grid = document.getElementById('grid');
+const cells = [];
+for (let i = 0; i < CELLS; i++) {
+  const d = document.createElement('div');
+  d.className = 'cell';
+  d.onpointerdown = () => { if (d.textContent) act('whack', { c: i }); };
+  grid.append(d);
+  cells.push(d);
+}
+
+const identifier = JSON.stringify({ channel: 'MoleChannel', id: myId, name: myName, color: myColor });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+
+function act(action, extra) {
+  ws.send(JSON.stringify({ command: 'message', identifier, data: JSON.stringify({ action, ...extra }) }));
+}
+
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') return ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+  if (msg.type === 'confirm_subscription') { status.textContent = 'live'; return; }
+  if (msg.type === 'ping' || !msg.message) return;
+  const m = msg.message;
+  switch (m.t) {
+    case 'pop':  cells[m.c].textContent = '🐹'; break;
+    case 'gone': cells[m.c].textContent = ''; break;
+    case 'hit': {
+      const cell = cells[m.c];
+      cell.innerHTML = `<span class="who" style="color:${m.color}">${m.name}!</span>`;
+      setTimeout(() => { if (cell.querySelector('.who')) cell.textContent = ''; }, 600);
+      document.getElementById('board').innerHTML = m.top.map(([name, color, score]) =>
+        `<span><span style="color:${color}">●</span> ${name} ${score}</span>`).join('');
+      break;
+    }
+  }
+};
+ws.onclose = () => { status.textContent = 'disconnected'; };
+</script>

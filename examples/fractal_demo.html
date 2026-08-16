@@ -1,0 +1,263 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Punicorn Fractal</title>
+<!--
+  Julia-set explorer over the Action Cable wire protocol, no dependencies.
+
+  Left: the parameter plane (Mandelbrot map), rendered locally in JS. Your
+  pointer position over it is the Julia parameter c. Wheel zooms the map, so c
+  can be picked from the interesting thin boundary region. Click freezes c.
+
+  Right: the Julia set for c, rendered SERVER-SIDE in this connection's own
+  Ractor, streamed back as one iteration-byte grid per frame. Wheel zooms the
+  Julia view (deeper zoom = more iterations = more server CPU).
+
+  Exactly one render request is in flight per client; the newest c always wins.
+  So the fps counter is a live throughput meter for your Ractor, and opening
+  more tabs shows them sharing nothing but the machine.
+
+  Other explorers' pointers appear as colored dots on the map (broker
+  broadcast).
+-->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .6rem; padding: 1rem;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  .panes { display: flex; gap: .8rem; flex-wrap: wrap; }
+  .pane { display: flex; flex-direction: column; gap: .3rem; }
+  .pane .label { color: #7a7a88; }
+  canvas { border: 1px solid #2c2c34; image-rendering: pixelated; cursor: crosshair; }
+  #julia { width: 448px; height: 448px; }
+  #hud { display: flex; gap: 1.2rem; color: #9a9aa8; }
+  #hud b { color: #e8e8f0; font-weight: 600; }
+  #status { color: #7a7a88; }
+</style>
+<h1>Punicorn Fractal <small>— one connection, one Ractor, one core</small></h1>
+<div class="panes">
+  <div class="pane">
+    <div class="label">c = pointer (wheel: zoom map, click: freeze)</div>
+    <canvas id="map" width="448" height="448"></canvas>
+  </div>
+  <div class="pane">
+    <div class="label">Julia(c), server-side (wheel: zoom at cursor, drag: pan, dblclick: reset)</div>
+    <canvas id="julia" width="224" height="224"></canvas>
+  </div>
+</div>
+<div id="hud">
+  <span>server <b id="ms">–</b> ms/frame</span>
+  <span><b id="fps">–</b> fps</span>
+  <span>c = <b id="cval">–</b></span>
+  <span>julia zoom <b id="jz">1</b>x</span>
+  <span id="status">connecting…</span>
+</div>
+
+<script>
+'use strict';
+
+// ---- palette: iteration byte (0..255) -> ABGR pixel --------------------------
+const palette = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+  if (i === 255) { palette[i] = 0xff000000; continue; } // interior: black
+  const t = i / 255;
+  const r = Math.round(255 * Math.min(1, 3 * t));
+  const g = Math.round(255 * Math.min(1, Math.max(0, 3 * t - 0.9)));
+  const b = Math.round(160 + 95 * Math.sin(3.1 + 8 * t));
+  palette[i] = 0xff000000 | (b << 16) | (g << 8) | r;
+}
+
+// ---- parameter map (Mandelbrot), rendered locally ---------------------------
+const map = document.getElementById('map');
+const mapCtx = map.getContext('2d');
+const MW = map.width, MH = map.height;
+let mapCX = -0.5, mapCY = 0, mapScale = 3.0; // view window in the c-plane
+let mapPixels = null;
+
+function renderMap() {
+  const img = mapCtx.createImageData(MW, MH);
+  const px = new Uint32Array(img.data.buffer);
+  const maxIter = Math.min(384, 96 + Math.round(Math.log2(3.0 / mapScale) * 32));
+  for (let y = 0; y < MH; y++) {
+    const cy = mapCY + (y / MH - 0.5) * mapScale;
+    for (let x = 0; x < MW; x++) {
+      const cx = mapCX + (x / MW - 0.5) * mapScale;
+      let zx = 0, zy = 0, i = 0;
+      while (i < maxIter) {
+        const zx2 = zx * zx, zy2 = zy * zy;
+        if (zx2 + zy2 > 4) break;
+        zy = 2 * zx * zy + cy;
+        zx = zx2 - zy2 + cx;
+        i++;
+      }
+      px[y * MW + x] = palette[Math.floor(i * 255 / maxIter)];
+    }
+  }
+  mapPixels = img;
+  mapCtx.putImageData(img, 0, 0);
+}
+renderMap();
+
+// ---- other explorers' pointers ----------------------------------------------
+const peers = new Map(); // id -> {cx, cy, color, at}
+function drawOverlay() {
+  if (!mapPixels) return;
+  mapCtx.putImageData(mapPixels, 0, 0);
+  const now = Date.now();
+  for (const [id, p] of peers) {
+    if (now - p.at > 4000) { peers.delete(id); continue; }
+    const x = (p.cx - mapCX) / mapScale * MW + MW / 2;
+    const y = (p.cy - mapCY) / mapScale * MH + MH / 2;
+    if (x < 0 || y < 0 || x > MW || y > MH) continue;
+    mapCtx.beginPath();
+    mapCtx.arc(x, y, 4, 0, 7);
+    mapCtx.fillStyle = p.color;
+    mapCtx.fill();
+    mapCtx.strokeStyle = '#000';
+    mapCtx.stroke();
+  }
+}
+setInterval(drawOverlay, 250);
+
+// ---- julia view --------------------------------------------------------------
+const julia = document.getElementById('julia');
+const juliaCtx = julia.getContext('2d');
+let juliaZoom = 1, jCX = 0, jCY = 0; // view: center in the z-plane + zoom
+
+function drawFrame(msg) {
+  const bytes = Uint8Array.from(atob(msg.px), ch => ch.charCodeAt(0));
+  const img = juliaCtx.createImageData(msg.w, msg.h);
+  const px = new Uint32Array(img.data.buffer);
+  for (let i = 0; i < bytes.length; i++) px[i] = palette[bytes[i]];
+  juliaCtx.putImageData(img, 0, 0);
+  document.getElementById('ms').textContent = msg.ms;
+}
+
+// ---- cable client ------------------------------------------------------------
+const identifier = JSON.stringify({ channel: 'JuliaChannel' });
+const myId = Math.random().toString(36).slice(2, 10);
+const myColor = `hsl(${Math.floor(Math.random() * 360)} 90% 60%)`;
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+
+let ready = false;
+let inflight = false;
+let frozen = false;
+let latest = { cx: -0.79, cy: 0.15 };  // a pleasant default c
+let sent = null;
+let lastFrameAt = 0, fpsEMA = 0;
+
+function pump() {
+  if (!ready || inflight) return;
+  if (sent && sent.cx === latest.cx && sent.cy === latest.cy && sent.zoom === juliaZoom &&
+      sent.jx === jCX && sent.jy === jCY) return;
+  sent = { cx: latest.cx, cy: latest.cy, zoom: juliaZoom, jx: jCX, jy: jCY };
+  inflight = true;
+  ws.send(JSON.stringify({
+    command: 'message', identifier,
+    data: JSON.stringify({ action: 'render', ...sent, id: myId, color: myColor }),
+  }));
+}
+
+ws.onopen = () => { status.textContent = 'subscribing…'; };
+ws.onclose = () => { status.textContent = 'disconnected'; };
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') {
+    ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+    return;
+  }
+  if (msg.type === 'confirm_subscription') {
+    ready = true;
+    status.textContent = 'live';
+    pump();
+    return;
+  }
+  if (msg.type === 'ping' || !msg.message) return;
+
+  const m = msg.message;
+  if (m.type === 'frame') {
+    drawFrame(m);
+    const now = performance.now();
+    if (lastFrameAt) {
+      const inst = 1000 / (now - lastFrameAt);
+      fpsEMA = fpsEMA ? fpsEMA * 0.8 + inst * 0.2 : inst;
+      document.getElementById('fps').textContent = fpsEMA.toFixed(1);
+    }
+    lastFrameAt = now;
+    inflight = false;
+    pump(); // latest-wins: render the newest c if it moved meanwhile
+  } else if (m.type === 'pointer' && m.id !== myId) {
+    peers.set(m.id, { cx: m.cx, cy: m.cy, color: m.color, at: Date.now() });
+  }
+};
+
+// ---- input -------------------------------------------------------------------
+map.addEventListener('mousemove', (e) => {
+  if (frozen) return;
+  const r = map.getBoundingClientRect();
+  latest = {
+    cx: mapCX + ((e.clientX - r.left) / r.width - 0.5) * mapScale,
+    cy: mapCY + ((e.clientY - r.top) / r.height - 0.5) * mapScale,
+  };
+  document.getElementById('cval').textContent =
+    `${latest.cx.toFixed(4)} ${latest.cy < 0 ? '−' : '+'} ${Math.abs(latest.cy).toFixed(4)}i`;
+  pump();
+});
+
+map.addEventListener('click', () => { frozen = !frozen; map.style.cursor = frozen ? 'default' : 'crosshair'; });
+
+map.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = map.getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width - 0.5;
+  const fy = (e.clientY - r.top) / r.height - 0.5;
+  const k = e.deltaY < 0 ? 0.8 : 1.25;
+  // zoom about the cursor: the c under the pointer stays under the pointer
+  mapCX += fx * mapScale * (1 - k);
+  mapCY += fy * mapScale * (1 - k);
+  mapScale *= k;
+  renderMap();
+}, { passive: false });
+
+function jzLabel() {
+  document.getElementById('jz').textContent =
+    juliaZoom >= 1000 ? juliaZoom.toExponential(1) : juliaZoom.toFixed(1);
+}
+
+julia.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = julia.getBoundingClientRect();
+  const fx = (e.clientX - r.left) / r.width - 0.5;
+  const fy = (e.clientY - r.top) / r.height - 0.5;
+  const k = e.deltaY < 0 ? 1 / 1.5 : 1.5; // scale factor of the view window
+  const newZoom = Math.min(1e12, Math.max(1, juliaZoom / k));
+  const scale = 3.2 / juliaZoom;
+  const kEff = juliaZoom / newZoom;
+  // zoom about the cursor: the z under the pointer stays under the pointer
+  jCX += fx * scale * (1 - kEff);
+  jCY += fy * scale * (1 - kEff);
+  juliaZoom = newZoom;
+  jzLabel();
+  pump();
+}, { passive: false });
+
+// Drag to pan the zoomed view.
+let dragging = null;
+julia.addEventListener('mousedown', (e) => { dragging = { x: e.clientX, y: e.clientY }; });
+window.addEventListener('mouseup', () => { dragging = null; });
+julia.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  const r = julia.getBoundingClientRect();
+  const scale = 3.2 / juliaZoom;
+  jCX -= (e.clientX - dragging.x) / r.width * scale;
+  jCY -= (e.clientY - dragging.y) / r.height * scale;
+  dragging = { x: e.clientX, y: e.clientY };
+  pump();
+});
+julia.addEventListener('dblclick', () => { juliaZoom = 1; jCX = 0; jCY = 0; jzLabel(); pump(); });
+</script>

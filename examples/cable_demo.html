@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Punicorn Cable demo</title>
+<!--
+  Minimal chat client speaking the actioncable-v1-json wire protocol by hand,
+  so this page has no dependency on the Rails asset pipeline. The real Action
+  Cable JS client (@rails/actioncable) also works: point
+  createConsumer("ws://host:port/cable") at this server.
+-->
+<style>
+  body { font: 14px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; }
+  #log { border: 1px solid #999; height: 16rem; overflow-y: auto; padding: .5rem; }
+  #log .meta { color: #777; }
+  form { display: flex; gap: .5rem; margin-top: .5rem; }
+  input[type=text] { flex: 1; }
+</style>
+<h1>Punicorn Cable</h1>
+<div id="log"></div>
+<form id="f">
+  <input id="msg" type="text" autocomplete="off" placeholder="say something">
+  <button>Send</button>
+</form>
+<script>
+  const log = (text, meta) => {
+    const div = document.createElement('div');
+    div.textContent = text;
+    if (meta) div.className = 'meta';
+    document.getElementById('log').append(div);
+    div.scrollIntoView();
+  };
+
+  const identifier = JSON.stringify({ channel: 'ChatChannel', room: 'lobby' });
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+
+  ws.onopen = () => log('[connected]', true);
+  ws.onclose = () => log('[disconnected]', true);
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    switch (msg.type) {
+      case 'welcome':
+        log('[welcome]', true);
+        ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+        return;
+      case 'ping':
+        return; // heartbeat
+      case 'confirm_subscription':
+        log('[subscribed]', true);
+        return;
+      case 'reject_subscription':
+        log('[rejected]', true);
+        return;
+    }
+    if (msg.message && msg.message.body) log(msg.message.body);
+  };
+
+  document.getElementById('f').onsubmit = (e) => {
+    e.preventDefault();
+    const body = document.getElementById('msg').value;
+    if (!body) return;
+    ws.send(JSON.stringify({
+      command: 'message',
+      identifier,
+      data: JSON.stringify({ action: 'speak', body }),
+    }));
+    document.getElementById('msg').value = '';
+  };
+</script>

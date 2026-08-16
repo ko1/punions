@@ -1,0 +1,137 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'optparse'
+require_relative '../lib/punicorn'
+
+options = { host: '0.0.0.0', port: 9292 }
+rackup = nil
+
+OptionParser.new do |o|
+  o.banner = 'usage: punicorn [options] [config.ru]'
+  o.on('-b', '--bind HOST', 'address to bind (default 0.0.0.0)') { |v| options[:host] = v }
+  o.on('-p', '--port PORT', Integer, 'port to bind (default 9292)') { |v| options[:port] = v }
+  o.on('-c', '--max-connections N', Integer,
+       'cap concurrent connections; beyond it peers wait in the kernel backlog (default: no cap)') do |v|
+    options[:max_connections] = v
+  end
+  # A boolean plus a separate --cable-path, not '--cable [PATH]': an optional
+  # argument would swallow the rackup file ('punicorn --cable app.ru' parsed
+  # app.ru as the cable path and then failed to find config.ru).
+  o.on('--cable', 'enable Action Cable support at /cable') do
+    (options[:cable] ||= {})[:path] ||= '/cable'
+  end
+  o.on('--cable-path PATH', 'cable endpoint path (implies --cable)') do |v|
+    (options[:cable] ||= {})[:path] = v
+  end
+  o.on('--cable-ping SECONDS', Float, 'cable heartbeat interval (default 3, implies --cable)') do |v|
+    (options[:cable] ||= {})[:ping] = v
+    options[:cable][:path] ||= '/cable'
+  end
+  o.on('-q', '--quiet', 'do not print the banner') { options[:quiet] = true }
+  o.on('-h', '--help') { puts o; exit }
+end.parse!
+
+rackup = ARGV.shift || 'config.ru'
+abort "punicorn: #{rackup} not found" unless File.exist?(rackup)
+
+# Prefer the real Rack builder and fall back to Puma's vendored one, which is
+# what Puma itself does. The two are not interchangeable: Puma's fallback builds
+# the app by evaluating "Puma::Rack::Builder.new {\n" + script, and that leading
+# line pushes a `# frozen_string_literal: true` comment off line 1, where it
+# stops being a magic comment. The app then runs with chilled string literals --
+# every literal allocates on evaluation instead of being a shared frozen object.
+# Rack's own builder evals the script unmodified and keeps the comment.
+#
+# With `run app` and no middleware either builder hands back the app itself,
+# which is what keeps it shareable between Ractors.
+builder =
+  begin
+    require 'rack'
+    require 'rack/builder'
+    ::Rack::Builder
+  rescue LoadError
+    require 'puma/rack/builder'
+    Puma::Rack::Builder
+  end
+app, _opts = builder.parse_file(rackup)
+
+# Freeze Puma's constants again now that the rackup file has been loaded. The
+# pass in lib/punicorn.rb runs before this one and cannot see what the builder
+# pulls in -- Puma::Configuration, Puma::Cluster and Puma::Plugins are all
+# defined later. None of them is on the connection path, so missing them breaks
+# nothing today, but a constant that appears after the only scan is a constant
+# no warning can ever fire for.
+Punicorn.make_puma_shareable!
+
+server = Punicorn::Server.new(app, options)
+server.add_tcp_listener(options[:host], options[:port])
+
+unless options[:quiet]
+  puts "Punicorn #{Punicorn::VERSION} — one Ractor per connection"
+  puts "* Ruby:      #{RUBY_DESCRIPTION}"
+  puts "* Listening: http://#{options[:host]}:#{options[:port]}"
+  puts "* Ractors:   #{Punicorn.ractor_count} at boot, native threads: #{Punicorn.native_thread_count}"
+  puts 'Use Ctrl-C to stop'
+end
+
+# Built here rather than in the handler: `require` raises ThreadError in a trap
+# context, so the libc bindings have to exist before the signal arrives.
+MALLOC_INFO =
+  if (path = ENV['PUNICORN_MALLOC_INFO'])
+    begin
+      require 'fiddle'
+      libc = Fiddle.dlopen(nil)
+      fn = ->(name, args, ret) { Fiddle::Function.new(libc[name], args, ret) }
+      { path: path,
+        fopen: fn.call('fopen', [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP], Fiddle::TYPE_VOIDP),
+        fclose: fn.call('fclose', [Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT),
+        malloc_info: fn.call('malloc_info', [Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT),
+        malloc_trim: fn.call('malloc_trim', [Fiddle::TYPE_INT], Fiddle::TYPE_INT) }
+    rescue StandardError, LoadError => e
+      warn "punicorn: malloc diagnostics unavailable: #{e.class}"
+      nil
+    end
+  end
+
+# SIGUSR2 reports the *main* Ractor's own heap.
+#
+# Every other measurement in this project asks a connection for GC.stat, which
+# answers for that connection's Ractor and says nothing about main. Nothing ever
+# joins a connection Ractor -- the accept loop discards the handle -- so where
+# its heap goes when it terminates is not observable from inside one. If the
+# pages were absorbed by main rather than released, main would grow with
+# connection churn, and only main can report that. Measured: it does not, by
+# 23 pages across a run that took RSS from 25 MB to 2280 MB.
+#
+# The handler runs on the main Ractor's main thread, which is what makes it able
+# to answer at all.
+#
+# It also dumps malloc_info(3), which reports per-arena bytes obtained from the
+# OS against bytes sitting in free lists. Resident memory that the allocator has
+# already freed is indistinguishable from memory in use by looking at RSS; this
+# is the number that tells them apart. PUNICORN_MALLOC_INFO names the file.
+trap('USR2') do
+  g = GC.stat
+  warn format('punicorn main: ractors=%d pages=%d live_slots=%d avail_slots=%d ' \
+              'gc=%d(major %d) allocated=%d freed=%d',
+              (Ractor.count rescue -1), g[:heap_allocated_pages], g[:heap_live_slots],
+              g[:heap_available_slots], g[:count], g[:major_gc_count],
+              g[:total_allocated_objects], g[:total_freed_objects])
+
+  if MALLOC_INFO
+    begin
+      fp = MALLOC_INFO[:fopen].call(MALLOC_INFO[:path], 'w')
+      unless fp.null?
+        MALLOC_INFO[:malloc_info].call(0, fp)
+        MALLOC_INFO[:fclose].call(fp)
+      end
+      MALLOC_INFO[:malloc_trim].call(0) if ENV['PUNICORN_MALLOC_TRIM']
+    rescue StandardError => e
+      warn "punicorn: malloc_info failed: #{e.class}: #{e.message}"
+    end
+  end
+end
+
+%w[INT TERM].each { |sig| trap(sig) { server.stop } }
+server.run

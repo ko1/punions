@@ -1,0 +1,159 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Punicorn Arena</title>
+<!--
+  Client for examples/arena.ru. Move the pointer; your circle follows. Eat food
+  dots to grow; anyone 15% bigger can eat you. The whole arena is visible to
+  everyone -- the point is watching many players move in the same authoritative
+  world, simulated by one room Ractor at 20 Hz.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font: 13px/1.5 ui-monospace, monospace;
+    background: #101014; color: #d8d8e0;
+    margin: 0; min-height: 100vh;
+    display: grid; place-content: center; gap: .6rem; padding: 1rem;
+  }
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; color: #f0f0f6; }
+  h1 small { color: #7a7a88; font-weight: 400; }
+  #wrap { position: relative; }
+  canvas { border: 1px solid #2c2c34; cursor: crosshair; display: block; }
+  #board, #alltime {
+    position: absolute; right: .5rem; text-align: right;
+    color: #c8c8d4; background: #101014c0; padding: .3rem .6rem;
+  }
+  #board { top: .5rem; }
+  #alltime { bottom: .5rem; }
+  #alltime .head { color: #6a6a7a; }
+  #hud { display: flex; gap: 1.2rem; color: #9a9aa8; }
+  #hud b { color: #e8e8f0; font-weight: 600; }
+</style>
+<h1>Punicorn Arena <small>— one authoritative room Ractor, 20 Hz</small></h1>
+<div id="wrap">
+  <canvas id="cv" width="720" height="720"></canvas>
+  <div id="board"></div>
+  <div id="alltime"></div>
+</div>
+<div id="hud">
+  <span>you: <b id="me">–</b></span>
+  <span>players <b id="np">–</b></span>
+  <span>snapshots <b id="sps">–</b>/s</span>
+  <span id="status">connecting…</span>
+</div>
+
+<script>
+'use strict';
+
+const WORLD = 1200;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const S = cv.width / WORLD;
+
+const ADJ = ['brisk', 'sly', 'round', 'mellow', 'spicy', 'sleepy', 'shiny', 'grumpy'];
+const ANI = ['puma', 'unicorn', 'crab', 'newt', 'lambda', 'gopher', 'ferrite', 'rubyist'];
+const myId = Math.random().toString(36).slice(2, 10);
+const myName = `${ADJ[Math.floor(Math.random() * ADJ.length)]}-${ANI[Math.floor(Math.random() * ANI.length)]}`;
+const myColor = `hsl(${Math.floor(Math.random() * 360)} 85% 60%)`;
+document.getElementById('me').textContent = myName;
+
+const identifier = JSON.stringify({ channel: 'ArenaChannel', id: myId, name: myName, color: myColor });
+const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/cable`, 'actioncable-v1-json');
+const status = document.getElementById('status');
+
+let ready = false;
+let target = null, sentTarget = null, lastSend = 0;
+let snaps = 0;
+
+function sendInput() {
+  if (!ready || !target) return;
+  const now = performance.now();
+  if (now - lastSend < 33) return; // ~30 Hz cap on input messages
+  if (sentTarget && sentTarget.x === target.x && sentTarget.y === target.y) return;
+  sentTarget = { ...target };
+  lastSend = now;
+  ws.send(JSON.stringify({
+    command: 'message', identifier,
+    data: JSON.stringify({ action: 'input', x: target.x, y: target.y }),
+  }));
+}
+setInterval(sendInput, 33);
+
+cv.addEventListener('mousemove', (e) => {
+  const r = cv.getBoundingClientRect();
+  target = {
+    x: (e.clientX - r.left) / r.width * WORLD,
+    y: (e.clientY - r.top) / r.height * WORLD,
+  };
+});
+
+function draw(snap) {
+  ctx.fillStyle = '#101014';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+
+  ctx.fillStyle = '#3a3a46';
+  for (const [x, y] of snap.f) {
+    ctx.beginPath();
+    ctx.arc(x * S, y * S, 3, 0, 7);
+    ctx.fill();
+  }
+
+  const players = snap.p.map(([id, name, color, x, y, r, kills, deaths]) =>
+    ({ id, name, color, x, y, r, kills, deaths }));
+  players.sort((a, b) => a.r - b.r); // draw big ones on top
+
+  for (const p of players) {
+    ctx.beginPath();
+    ctx.arc(p.x * S, p.y * S, p.r * S, 0, 7);
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = 0.85;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    if (p.id === myId) {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#e8e8f0';
+    ctx.textAlign = 'center';
+    ctx.fillText(p.name, p.x * S, (p.y - p.r) * S - 4);
+  }
+
+  document.getElementById('np').textContent = players.length;
+  if (snap.lb && snap.lb.length) {
+    document.getElementById('alltime').innerHTML =
+      '<div class="head">all-time</div>' + snap.lb.map(([name, r, kills]) =>
+        `<div>${name} ${Math.round(r)} (${kills}k)</div>`).join('');
+  }
+  const top = [...players].sort((a, b) => b.r - a.r).slice(0, 5);
+  document.getElementById('board').innerHTML = top.map(p =>
+    `<div><span style="color:${p.color}">●</span> ${p.name} ${Math.round(p.r)} (${p.kills}k/${p.deaths}d)</div>`
+  ).join('');
+}
+
+setInterval(() => {
+  document.getElementById('sps').textContent = snaps;
+  snaps = 0;
+}, 1000);
+
+ws.onopen = () => { status.textContent = 'subscribing…'; };
+ws.onclose = () => { status.textContent = 'disconnected'; };
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === 'welcome') {
+    ws.send(JSON.stringify({ command: 'subscribe', identifier }));
+    return;
+  }
+  if (msg.type === 'confirm_subscription') {
+    ready = true;
+    status.textContent = 'live';
+    return;
+  }
+  if (msg.type === 'ping' || !msg.message) return;
+  const m = msg.message;
+  if (m.t === 'snap') {
+    snaps++;
+    draw(m);
+  }
+};
+</script>
