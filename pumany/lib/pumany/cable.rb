@@ -10,8 +10,10 @@
 # Enable with PUMANY_CABLE=1 (plus PUMANY_CABLE_PATH / PUMANY_CABLE_PING):
 #
 #   PUMANY_CABLE=1 bin/pumany -b tcp://0.0.0.0:9294 ../punicorn/examples/demos.ru
-require_relative 'ractor_shim'
-PuMaNy::RactorShim.install!
+shim_lib = File.expand_path('../../../shim/lib', __dir__)
+$LOAD_PATH.unshift(shim_lib) unless $LOAD_PATH.include?(shim_lib)
+require 'punions/ractor_shim'
+Punions::RactorShim.install!
 
 # The protocol layer is shared, not borrowed from the other server.
 cable_lib = File.expand_path('../../../cable/lib', __dir__)

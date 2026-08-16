@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 # Maps the Ractor API onto Thread + Queue, so code written against Ractors --
-# Punicorn's cable layer and every game in punicorn/examples -- runs unmodified
-# on PuMaNy's thread-per-connection backend.
+# the cable layer and every game in examples/ -- runs unmodified on a backend
+# that has no Ractors: pumany's thread-per-connection server, or plain Puma
+# with its pool. It lives beside cable/ rather than inside one server because
+# every non-Ractor backend needs exactly this.
 #
 # This file is the experiment: the claim is that message-passing code written
 # under Ractor's constraints ports DOWN to shared-memory threads for free,
@@ -24,7 +26,7 @@
 # What is lost is exactly one thing: parallelism. Every actor and every
 # connection now shares one GVL -- which is invisible to the I/O-bound games
 # and fatal to /fractal, whose whole purpose is to show the difference.
-module PuMaNy
+module Punions
   module RactorShim
     # Raised-into-real-classes: shim code raises Ractor::ClosedError so the
     # rescue clauses in the unmodified cable/game code keep working.
