@@ -5,6 +5,16 @@ primitives are actually worth. Two servers, one WebSocket/Action Cable layer
 shared between them, and twelve demo games that run unmodified on all three
 backends — including stock Puma.
 
+<p align="center">
+  <a href="pumany/README.md"><img src="imgs/pumany.png" alt="PuMaNy" width="370"></a>
+  <a href="punicorn/README.md"><img src="imgs/punicorn.png" alt="Punicorn" width="370"></a>
+</p>
+
+Both logos draw their server's design, which saves a paragraph each. PuMaNy's
+many fine thread-lines converge into three bold arrows: that is M:N, many Ruby
+threads riding few native ones. Punicorn's satellites each carry their own ®,
+one Ractor per connection, each with its own GVL.
+
 ```text
 Puma                          PuMaNy                        Punicorn
 
@@ -42,6 +52,7 @@ does win is where the application does nothing and what remains is the server
 | `benchmark/` | 23 harnesses, and `benchmark/results/` with their recorded output. |
 | `deploy/` | two-stage Dockerfile + Caddy, for putting the playground on the internet. |
 | `tools/` | per-ABI extension builds. |
+| `imgs/` | the two logos. |
 
 Each server has its own README with the design discussion and the full tables:
 [`punicorn/README.md`](punicorn/README.md), [`pumany/README.md`](pumany/README.md).

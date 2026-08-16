@@ -1,5 +1,7 @@
 # PuMaNy
 
+<p align="center"><img src="../imgs/pumany.png" alt="PuMaNy" width="420"></p>
+
 A Rack server with **no worker thread pool and no Reactor**, built to find out how
 far Ruby's M:N thread scheduler lets a server's concurrency architecture be
 simplified — and whether the simple version is fast enough to be worth having.

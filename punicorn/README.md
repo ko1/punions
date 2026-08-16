@@ -1,5 +1,7 @@
 # Punicorn
 
+<p align="center"><img src="../imgs/punicorn.png" alt="Punicorn" width="420"></p>
+
 A Rack server that gives **every connection its own Ractor**.
 
 ```text
