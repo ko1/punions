@@ -154,7 +154,6 @@ module PuMaNy
     def disconnect_idle_clients
       @mutex.synchronize do
         @shutdown = true
-        @permit_cv&.broadcast
         @idle.each_key do |client|
           begin
             client.to_io.shutdown(Socket::SHUT_RD)
@@ -169,7 +168,6 @@ module PuMaNy
     def shutdown(timeout)
       threads = @mutex.synchronize do
         @shutdown = true
-        @permit_cv&.broadcast
         @threads.keys
       end
 
@@ -273,9 +271,7 @@ module PuMaNy
 
     def acquire_permit
       @mutex.synchronize do
-        # Stop waiting once shutdown starts: the request is about to be torn
-        # down anyway, and nothing would signal this thread again.
-        @permit_cv.wait(@mutex) while @permits.zero? && !@shutdown
+        @permit_cv.wait(@mutex) while @permits.zero?
         @permits -= 1
         @running += 1
       end
