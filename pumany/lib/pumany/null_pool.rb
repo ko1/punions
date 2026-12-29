@@ -150,14 +150,14 @@ module PuMaNy
 
     # Called from the Reactor stub at the top of Puma's shutdown sequence, in
     # the same position where `Reactor#shutdown` wakes its registered clients.
-    # Closing the socket is what unblocks a thread sitting in `wait_readable`.
+    # Shutting down reads is what unblocks a thread sitting in `wait_readable`.
     def disconnect_idle_clients
       @mutex.synchronize do
         @shutdown = true
         @permit_cv&.broadcast
         @idle.each_key do |client|
           begin
-            client.to_io.close
+            client.to_io.shutdown(Socket::SHUT_RD)
           rescue IOError, SystemCallError
           end
         end
